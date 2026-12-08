@@ -14,7 +14,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <div className="min-h-dvh lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)] print:block print:min-h-0">
       <aside className="hidden bg-board text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-y-auto lg:px-4 lg:py-6 print:hidden">
         <Link href="/" className="mb-7 block rounded-md px-1 outline-none focus-visible:ring-3 focus-visible:ring-white/60">
-          <Brand detail="Inventory" />
+          <Brand detail="Inventory" onDark />
         </Link>
         <Suspense fallback={<div className="h-24 rounded-md bg-white/10" />}>
           <Sidebar />
@@ -30,7 +30,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         {/* Phone only: a slim bar with the name and the less-used pages. */}
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-board pr-2 pl-4 text-white lg:hidden print:hidden">
           <Link href="/" className="min-w-0 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-white/60">
-            <Brand markClassName="size-8" className="gap-2.5" />
+            <Brand markClassName="size-8" onDark />
           </Link>
           <MobileMenu
             button={
@@ -126,7 +126,7 @@ async function Account() {
     <div className="flex items-center gap-2 px-1">
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{user.fullName}</p>
-        <p className="truncate text-xs text-white/60">{user.email}</p>
+        <p className="truncate text-xs text-white/60">{user.username}</p>
       </div>
       <form action={signOut}>
         <button

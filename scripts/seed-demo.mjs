@@ -3,12 +3,15 @@
 //
 //   pnpm db:reset && pnpm seed:demo
 //
-// Demo sign-in (local only): the email and password are the two constants below.
+// Demo sign-in (local only): the username and password are the two constants below.
 
 import { createClient } from "@supabase/supabase-js";
 
-const DEMO_EMAIL = "demo@stockroom.test";
+const DEMO_USERNAME = "demo";
 const DEMO_PASSWORD = "stockroom-demo";
+
+// The email behind the username. Keep the domain the same as in src/features/auth/username.ts.
+const DEMO_EMAIL = `${DEMO_USERNAME}@${process.env.STAFF_EMAIL_DOMAIN || "staff.rhumsvariety.store"}`;
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const publishable = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -43,7 +46,7 @@ const created = await admin.auth.admin.createUser({
   email: DEMO_EMAIL,
   password: DEMO_PASSWORD,
   email_confirm: true,
-  user_metadata: { full_name: "Demo Owner" },
+  user_metadata: { full_name: "Demo Owner", username: DEMO_USERNAME },
 });
 if (created.error && !/already/i.test(created.error.message)) check("Create demo user", created);
 check("Sign in", await staff.auth.signInWithPassword({ email: DEMO_EMAIL, password: DEMO_PASSWORD }));

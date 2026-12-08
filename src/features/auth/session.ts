@@ -5,7 +5,7 @@ import { cache } from "react";
 
 import { createClient } from "@/lib/supabase/server";
 
-export type CurrentUser = { id: string; email: string; fullName: string };
+export type CurrentUser = { id: string; username: string; fullName: string };
 
 /**
  * The signed-in user. Redirects to the login page otherwise.
@@ -21,12 +21,12 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id, email, full_name")
+    .select("id, username, full_name")
     .eq("id", userId)
     .maybeSingle();
   if (!profile) {
     redirect("/login");
   }
 
-  return { id: profile.id, email: profile.email, fullName: profile.full_name };
+  return { id: profile.id, username: profile.username, fullName: profile.full_name };
 });

@@ -1,7 +1,12 @@
 // Creates a sign-in from the command line. There is no public sign-up page, so
-// this (or Authentication -> Users in the Supabase dashboard) is how people get in.
+// this is how people get in.
 //
-//   pnpm create-user --email you@example.com --name "Your Name"
+//   pnpm create-user --username rhum --name "Rhum Bernate"
+//
+// People sign in with the username. Supabase needs an email behind every
+// sign-in, so the account's email is the username at a made-up staff domain;
+// no mail is ever sent to it. Keep the domain the same as in
+// src/features/auth/username.ts.
 //
 // Reads NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY from .env.local.
 // You are asked for the password; it is never written anywhere.
@@ -10,8 +15,10 @@ import { createClient } from "@supabase/supabase-js";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 
+const STAFF_EMAIL_DOMAIN = process.env.STAFF_EMAIL_DOMAIN || "staff.rhumsvariety.store";
+
 const { values } = parseArgs({
-  options: { email: { type: "string" }, name: { type: "string" } },
+  options: { username: { type: "string" }, name: { type: "string" } },
 });
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -20,8 +27,14 @@ if (!url || !secret) {
   console.error("Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY in .env.local first.");
   process.exit(1);
 }
-if (!values.email || !values.name) {
-  console.error('Usage: pnpm create-user --email <email> --name "<full name>"');
+
+const username = (values.username ?? "").trim().toLowerCase();
+if (!username || !values.name) {
+  console.error('Usage: pnpm create-user --username <username> --name "<full name>"');
+  process.exit(1);
+}
+if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(username)) {
+  console.error("A username is 3 to 30 characters: letters, numbers, dots, dashes or underscores, starting with a letter or number.");
   process.exit(1);
 }
 
@@ -39,7 +52,7 @@ function askHidden(question) {
   });
 }
 
-const password = await askHidden(`Password for ${values.email} (at least 8 characters): `);
+const password = await askHidden(`Password for ${username} (at least 8 characters): `);
 if (password.length < 8) {
   console.error("Password too short.");
   process.exit(1);
@@ -47,14 +60,22 @@ if (password.length < 8) {
 
 const supabase = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
 const { error } = await supabase.auth.admin.createUser({
-  email: values.email,
+  email: `${username}@${STAFF_EMAIL_DOMAIN}`,
   password,
   email_confirm: true,
-  user_metadata: { full_name: values.name },
+  user_metadata: { full_name: values.name, username },
 });
 if (error) {
   console.error(`Could not create the sign-in: ${error.message}`);
+  if (/already/i.test(error.message)) {
+    console.error(`The username "${username}" is taken. Pick another.`);
+  } else if (/email/i.test(error.message)) {
+    console.error(
+      `Supabase did not accept the made-up address ${username}@${STAFF_EMAIL_DOMAIN}.\n` +
+        "Set STAFF_EMAIL_DOMAIN to a domain you own, in .env.local and in Vercel, then run this again.",
+    );
+  }
   process.exit(1);
 }
 
-console.log(`Created an account for ${values.name} on ${new URL(url).host}.`);
+console.log(`Created an account for ${values.name} on ${new URL(url).host}. They sign in as "${username}".`);

@@ -53,7 +53,7 @@ async function Content() {
             Your account
           </h2>
           <p className="mt-1 mb-4 text-muted-foreground">
-            Signed in as {user.fullName} ({user.email}).
+            Signed in as {user.fullName}, username {user.username}.
           </p>
           <form action={signOut}>
             <Button type="submit" variant="outline">

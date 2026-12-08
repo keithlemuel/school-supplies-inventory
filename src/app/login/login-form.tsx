@@ -18,10 +18,21 @@ export function LoginForm() {
   return (
     <form action={action} onSubmit={onSubmit}>
       {/* One blank rule above each question, like skipping a line on paper. */}
-      <label htmlFor="email" className={`${label} mt-9`}>
-        Email
+      <label htmlFor="username" className={`${label} mt-9`}>
+        Username
       </label>
-      <input id="email" name="email" type="email" autoComplete="username" required autoFocus className={answerLine} />
+      <input
+        id="username"
+        name="username"
+        type="text"
+        autoComplete="username"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        required
+        autoFocus
+        className={answerLine}
+      />
 
       <label htmlFor="password" className={label}>
         Password

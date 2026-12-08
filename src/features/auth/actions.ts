@@ -1,29 +1,29 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
+import { signInEmail } from "./username";
 
-const credentials = z.object({
-  email: z.email(),
-  password: z.string().min(1),
-});
 
 export async function signIn(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
-  const parsed = credentials.safeParse({
-    email: String(formData.get("email") ?? "").trim(),
-    password: String(formData.get("password") ?? ""),
-  });
-  if (!parsed.success) {
-    return { ok: false, message: "Enter your email and password." };
+  const username = String(formData.get("username") ?? "");
+  const password = String(formData.get("password") ?? "");
+  if (!username.trim() || !password) {
+    return { ok: false, message: "Enter your username and password." };
+  }
+
+  // A username that could not exist is answered the same way as a wrong one.
+  const email = signInEmail(username);
+  if (!email) {
+    return { ok: false, message: "Wrong username or password." };
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
-    return { ok: false, message: "Wrong email or password." };
+    return { ok: false, message: "Wrong username or password." };
   }
   redirect("/");
 }

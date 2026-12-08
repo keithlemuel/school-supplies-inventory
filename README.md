@@ -42,8 +42,13 @@ After changing the schema, run `pnpm db:types` to refresh `src/lib/database.type
 3. In Supabase, turn off sign-ups (Authentication -> Sign In / Providers -> "Allow new users to sign up").
 4. Import the GitHub repo in Vercel and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 5. Create a sign-in for each person: put the production URL and secret key in `.env.local`, then
-   `pnpm create-user --email someone@example.com --name "Their Name"`.
-   (Or add them under Authentication -> Users in the Supabase dashboard.)
+   `pnpm create-user --username rhum --name "Their Name"`.
+
+People sign in with a username, not an email. Supabase still keeps an email for each account, so the
+script uses the username at a made-up staff domain (`src/features/auth/username.ts`); no mail is ever
+sent to it. If Supabase refuses that address when you create the first account, set `STAFF_EMAIL_DOMAIN`
+to a domain you own, in `.env.local` and in Vercel. An account made in the Supabase dashboard with a
+real email can sign in by typing that email in the username box.
 
 There is no public sign-up page. Everyone with a sign-in can do everything.
 
