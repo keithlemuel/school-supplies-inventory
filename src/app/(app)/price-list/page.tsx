@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { Download, FileText } from "lucide-react";
 
 import { BrandMark } from "@/components/brand";
 import { Empty } from "@/components/empty";
 import { LinkButton } from "@/components/link-button";
 import { PageHeader } from "@/components/page-header";
-import { PageLoading } from "@/components/page-loading";
+import { PageBoundary } from "@/components/page-boundary";
 import { PrintButton } from "@/components/print-button";
 import { Select } from "@/components/select";
 import { Button } from "@/components/ui/button";
@@ -61,6 +60,8 @@ async function Content({ searchParams }: PageProps<"/price-list">) {
 
         <form className="flex flex-wrap gap-2">
           <Select
+            // Keyed on the value so the dropdown follows the address bar when a link changes the filter.
+            key={chosen?.id ?? ""}
             name="category"
             defaultValue={chosen?.id ?? ""}
             aria-label="Category"
@@ -178,11 +179,10 @@ function CustomerCopy({ groups, category }: { groups: PriceGroup[]; category?: s
   );
 }
 
-// The data loads inside the boundary, so moving to this page shows its placeholder at once.
 export default function PriceListPage(props: PageProps<"/price-list">) {
   return (
-    <Suspense fallback={<PageLoading />}>
+    <PageBoundary>
       <Content {...props} />
-    </Suspense>
+    </PageBoundary>
   );
 }

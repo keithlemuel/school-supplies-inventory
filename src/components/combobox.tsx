@@ -29,7 +29,6 @@ export function Combobox({
   suggestions,
   placeholder,
   invalid,
-  className,
   "aria-label": ariaLabel,
 }: {
   id?: string;
@@ -39,7 +38,6 @@ export function Combobox({
   suggestions: Suggestion[];
   placeholder?: string;
   invalid?: boolean;
-  className?: string;
   "aria-label"?: string;
 }) {
   const autoId = useId();
@@ -112,7 +110,7 @@ export function Combobox({
   }
 
   return (
-    <div ref={rootRef} className={cn("relative w-full", className)}>
+    <div ref={rootRef} className="relative w-full">
       <input
         ref={inputRef}
         id={baseId}

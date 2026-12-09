@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 
 import type { Database } from "@/lib/database.types";
+import { sessionCookieOptions } from "./cookie-options";
 import { supabasePublishableKey, supabaseUrl } from "./env";
 
 /** Supabase client for Server Components and Server Actions. Acts as the signed-in user. */
@@ -15,6 +16,7 @@ export async function createClient() {
   const cookieStore = await cookies();
 
   return createServerClient<Database>(supabaseUrl(), supabasePublishableKey(), {
+    cookieOptions: sessionCookieOptions,
     cookies: {
       getAll() {
         return cookieStore.getAll();

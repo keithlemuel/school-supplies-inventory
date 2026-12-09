@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 
 import { PageHeader } from "@/components/page-header";
-import { PageLoading } from "@/components/page-loading";
+import { PageBoundary } from "@/components/page-boundary";
 import { getCurrentUser } from "@/features/auth/session";
 import { categoryOptions } from "@/features/inventory/categories";
 import { ItemForm } from "@/features/inventory/components/item-form";
@@ -21,11 +20,10 @@ async function Content() {
   );
 }
 
-// The data loads inside the boundary, so moving to this page shows its placeholder at once.
 export default function NewItemPage() {
   return (
-    <Suspense fallback={<PageLoading />}>
+    <PageBoundary>
       <Content />
-    </Suspense>
+    </PageBoundary>
   );
 }

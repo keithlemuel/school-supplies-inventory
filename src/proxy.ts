@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { sessionCookieOptions } from "@/lib/supabase/cookie-options";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/env";
 
 /**
@@ -11,6 +12,7 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(supabaseUrl(), supabasePublishableKey(), {
+    cookieOptions: sessionCookieOptions,
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -47,5 +49,10 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|apple-icon|manifest.webmanifest|.*\\.(?:png|jpg|jpeg|svg|webp|ico)$).*)"],
+  // Everything goes through the sign-in check except Next's own assets and
+  // these exact public files. Named one by one on purpose: a pattern such as
+  // "anything ending in .png" would also let /items/x.png skip the check.
+  matcher: [
+    "/((?!_next/static|_next/image|favicon\\.ico$|icon\\.svg$|apple-icon$|manifest\\.webmanifest$|delivery-receipt-banner\\.jpg$).*)",
+  ],
 };

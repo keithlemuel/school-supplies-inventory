@@ -1,12 +1,15 @@
 import "server-only";
 
+import { allRows } from "@/lib/supabase/all-rows";
 import { createClient } from "@/lib/supabase/server";
 
 export type Customer = { id: string; name: string; address: string | null };
 
 export async function listCustomers(): Promise<Customer[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("customers").select("id, name, address").order("name");
+  const { data, error } = await allRows((from, to) =>
+    supabase.from("customers").select("id, name, address", { count: "exact" }).order("name").order("id").range(from, to),
+  );
   if (error) throw new Error(`Could not load customers: ${error.message}`);
   return data;
 }
@@ -24,8 +27,15 @@ export type ReceiptSummary = {
 
 export type PaymentFilter = "paid" | "unpaid";
 
-export async function listDeliveryReceipts({ payment }: { payment?: PaymentFilter } = {}): Promise<ReceiptSummary[]> {
+const ORDERS_PAGE_SIZE = 100;
+
+/** One page of orders, newest first. `hasMore` says whether an older page exists. */
+export async function listDeliveryReceipts({
+  payment,
+  page = 1,
+}: { payment?: PaymentFilter; page?: number } = {}): Promise<{ rows: ReceiptSummary[]; hasMore: boolean }> {
   const supabase = await createClient();
+  const from = (page - 1) * ORDERS_PAGE_SIZE;
   let query = supabase
     .from("delivery_receipts")
     .select("id, number, customer_name, delivered_on, total, paid_on, delivery_receipt_lines(count)");
@@ -34,9 +44,11 @@ export async function listDeliveryReceipts({ payment }: { payment?: PaymentFilte
   const { data, error } = await query
     .order("delivered_on", { ascending: false })
     .order("created_at", { ascending: false })
-    .limit(200);
+    .order("id")
+    // One extra row tells us whether there is an older page.
+    .range(from, from + ORDERS_PAGE_SIZE);
   if (error) throw new Error(`Could not load delivery receipts: ${error.message}`);
-  return data.map((row) => ({
+  const rows = data.slice(0, ORDERS_PAGE_SIZE).map((row) => ({
     id: row.id,
     number: row.number,
     customerName: row.customer_name,
@@ -45,12 +57,15 @@ export async function listDeliveryReceipts({ payment }: { payment?: PaymentFilte
     lineCount: row.delivery_receipt_lines[0]?.count ?? 0,
     paidOn: row.paid_on,
   }));
+  return { rows, hasMore: data.length > ORDERS_PAGE_SIZE };
 }
 
 /** How many orders are still unpaid, and how much is owed on them in all. */
 export async function getUnpaidSummary(): Promise<{ count: number; total: number }> {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("delivery_receipts").select("total").is("paid_on", null);
+  const { data, error } = await allRows((from, to) =>
+    supabase.from("delivery_receipts").select("total", { count: "exact" }).is("paid_on", null).order("id").range(from, to),
+  );
   if (error) throw new Error(`Could not load unpaid orders: ${error.message}`);
   return { count: data.length, total: data.reduce((sum, row) => sum + Number(row.total), 0) };
 }

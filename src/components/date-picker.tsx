@@ -5,6 +5,7 @@ import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "cn";
 
 import { controlClass } from "@/components/control-class";
+import { todayInManila } from "@/lib/format";
 import { placePanel, useDismiss, useRevealPanel, type Placement } from "@/components/popover";
 
 /*
@@ -60,8 +61,8 @@ export function DatePicker({
   id,
   name,
   defaultValue,
-  today,
-  max,
+  today: todayAtLoad,
+  max: maxAtLoad,
   invalid,
 }: {
   id: string;
@@ -74,6 +75,29 @@ export function DatePicker({
   invalid?: boolean;
 }) {
   const [value, setValue] = useState(defaultValue);
+  // The page may sit open past midnight (a phone left on the counter). The
+  // day is re-read whenever the page is looked at again, so "Today" and the
+  // latest day allowed do not stay stuck on yesterday.
+  const [today, setToday] = useState(todayAtLoad);
+  const max = maxAtLoad === todayAtLoad ? today : maxAtLoad;
+  const knownToday = useRef(todayAtLoad);
+  useEffect(() => {
+    const refresh = () => {
+      const now = todayInManila();
+      const before = knownToday.current;
+      if (now === before) return;
+      knownToday.current = now;
+      setToday(now);
+      // A field still showing the old "today" moves on with it.
+      setValue((current) => (current === before ? now : current));
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
   const [placement, setPlacement] = useState<Placement | null>(null);
   // The day the keyboard is on, and so which month is showing.
   const [focus, setFocus] = useState(defaultValue);

@@ -13,8 +13,11 @@ import type { PriceLine } from "../price-list";
 export function PriceCell({ line, label }: { line: PriceLine; label: string }) {
   const { state, pending, onSubmit, action } = useFormAction(setPrice);
   // Editing closes by itself once a save goes through and the stamp moves on.
-  const [opened, setOpened] = useState<{ stamp: number | undefined } | null>(null);
+  // `seen` is the result that was already on screen when the editor opened:
+  // only a newer one is shown, so an old error does not greet a fresh edit.
+  const [opened, setOpened] = useState<{ stamp: number | undefined; seen: unknown } | null>(null);
   const editing = opened !== null && opened.stamp === state.stamp;
+  const error = opened && state !== opened.seen ? state.message : undefined;
 
   if (!editing) {
     return (
@@ -22,7 +25,7 @@ export function PriceCell({ line, label }: { line: PriceLine; label: string }) {
         <span className={`tabular ${line.price == null ? "text-muted-foreground" : "font-semibold"}`}>
           {line.price == null ? "No price" : money(line.price)}
         </span>
-        <Button variant="ghost" size="sm" onClick={() => setOpened({ stamp: state.stamp })} className="px-2 text-link">
+        <Button variant="ghost" size="sm" onClick={() => setOpened({ stamp: state.stamp, seen: state })} className="px-2 text-link">
           {line.price == null ? "Set" : "Change"}
           <span className="sr-only"> price of {label}</span>
         </Button>
@@ -43,7 +46,7 @@ export function PriceCell({ line, label }: { line: PriceLine; label: string }) {
           autoComplete="off"
           autoFocus
           aria-label={`Price of ${label}`}
-          aria-invalid={Boolean(state.message) || undefined}
+          aria-invalid={Boolean(error) || undefined}
           onKeyDown={(event) => {
             if (event.key === "Escape") setOpened(null);
           }}
@@ -56,7 +59,7 @@ export function PriceCell({ line, label }: { line: PriceLine; label: string }) {
           Cancel
         </Button>
       </span>
-      {state.message ? <span className="text-sm font-medium text-destructive">{state.message}</span> : null}
+      {error ? <span className="text-sm font-medium text-destructive">{error}</span> : null}
     </form>
   );
 }

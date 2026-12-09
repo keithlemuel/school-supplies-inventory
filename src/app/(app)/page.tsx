@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import Link from "next/link";
 
 import { Empty } from "@/components/empty";
 import { LinkButton } from "@/components/link-button";
 import { PageHeader } from "@/components/page-header";
-import { PageLoading } from "@/components/page-loading";
+import { PageBoundary } from "@/components/page-boundary";
 import { getCurrentUser } from "@/features/auth/session";
 import { AgeLegend, BatchList } from "@/features/inventory/components/batch-list";
 import { MovementsTable } from "@/features/inventory/components/movements-table";
@@ -150,11 +149,10 @@ async function Content() {
   );
 }
 
-// The data loads inside the boundary, so moving to this page shows its placeholder at once.
 export default function OverviewPage() {
   return (
-    <Suspense fallback={<PageLoading />}>
+    <PageBoundary>
       <Content />
-    </Suspense>
+    </PageBoundary>
   );
 }

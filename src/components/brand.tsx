@@ -13,7 +13,7 @@ import { SHOP_NAME } from "@/lib/shop";
   The same drawing is the browser tab icon (src/app/icon.svg) and the phone
   home-screen icon (src/app/apple-icon.tsx); change all three together.
 */
-export const LOGO_COLOURS = {
+const LOGO_COLOURS = {
   light: { cover: "#1e4638", spine: "#f4bf2d" },
   dark: { cover: "#f4bf2d", spine: "#dba312" },
   label: "#ffffff",
@@ -43,20 +43,18 @@ export function BrandMark({ className, onDark = false }: { className?: string; o
 /** The logo with the store's name beside it. `detail` is the small second line. */
 export function Brand({
   detail,
-  className,
   onDark = false,
   markClassName = "size-10",
   detailClassName = "text-white/65",
 }: {
   detail?: string;
-  className?: string;
   /** Set on the green sidebar and header. */
   onDark?: boolean;
   markClassName?: string;
   detailClassName?: string;
 }) {
   return (
-    <span className={cn("flex min-w-0 items-center gap-2.5", className)}>
+    <span className="flex min-w-0 items-center gap-2.5">
       <BrandMark className={markClassName} onDark={onDark} />
       <span className="min-w-0 leading-tight">
         <span className="block font-heading text-[1.05rem] leading-[1.15] font-bold">{SHOP_NAME}</span>

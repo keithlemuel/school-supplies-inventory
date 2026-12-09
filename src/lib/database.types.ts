@@ -169,14 +169,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "created_at": string,"email": string,"full_name": string,"id": string,"username": string
+                    "created_at": string,"email": string,"full_name": string,"id": string,"is_staff": boolean,"username": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"email": string,"full_name": string,"id": string,"username": string
+                    "created_at"?: string,"email": string,"full_name": string,"id": string,"is_staff"?: boolean,"username": string
                   }
                   Update: {
-                    "created_at"?: string,"email"?: string,"full_name"?: string,"id"?: string,"username"?: string
+                    "created_at"?: string,"email"?: string,"full_name"?: string,"id"?: string,"is_staff"?: boolean,"username"?: string
                   }
                   Relationships: [
                     
@@ -296,7 +296,7 @@ isOneToOne: false
                   ]
                 },"item_stock": {
                   Row: {
-                    "aging_quantity": number | null,"category_id": string | null,"category_name": string | null,"id": string,"is_archived": boolean,"is_low": boolean | null,"name": string,"notes": string | null,"old_quantity": number | null,"oldest_age_days": number | null,"oldest_received_on": string | null,"on_hand": number | null,"open_batches": number | null,"parent_category_id": string | null,"parent_category_name": string | null,"reorder_level": number,"selling_price": number | null,"sku": string | null,"stock_value": number | null,"unit": string
+                    "aging_quantity": number | null,"category_id": string | null,"category_name": string | null,"id": string,"is_archived": boolean,"is_low": boolean | null,"name": string,"notes": string | null,"old_quantity": number | null,"oldest_age_days": number | null,"oldest_received_on": string | null,"on_hand": number | null,"open_batches": number | null,"parent_category_id": string | null,"parent_category_name": string | null,"reorder_level": number,"selling_price": number | null,"sku": string | null,"stock_value": number | null,"unit": string,"updated_at": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -319,6 +319,9 @@ isOneToOne: false
           Functions: {
             "create_delivery_receipt":
 { Args: { "p_customer_address": string,"p_customer_name": string,"p_delivered_on": string,"p_lines": Json,"p_number": string }; Returns: string
+                           },
+"is_staff":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "receive_stock":
 { Args: { "p_item_id": string,"p_note"?: string,"p_quantity": number,"p_reason"?: string,"p_received_on"?: string,"p_supplier"?: string,"p_unit_cost"?: number }; Returns: string

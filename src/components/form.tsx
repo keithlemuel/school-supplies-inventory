@@ -64,9 +64,17 @@ export function SubmitButton({
 }
 
 export function FormMessage({ ok, message }: { ok: boolean; message?: string }) {
+  // On a phone the message sits above the fold while the button pressed is
+  // below it, so each new message is brought into view.
+  const ref = React.useRef<HTMLParagraphElement>(null);
+  React.useEffect(() => {
+    if (message) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [message, ok]);
+
   if (!message) return null;
   return (
     <p
+      ref={ref}
       role={ok ? "status" : "alert"}
       className={cn(
         "rounded-md border px-3 py-2 text-sm font-medium",

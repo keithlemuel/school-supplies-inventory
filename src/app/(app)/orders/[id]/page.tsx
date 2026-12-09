@@ -1,18 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 import { Printer } from "lucide-react";
 
 import { SubmitButton } from "@/components/form";
 import { PageHeader } from "@/components/page-header";
-import { PageLoading } from "@/components/page-loading";
+import { PageBoundary } from "@/components/page-boundary";
 import { PrintButton } from "@/components/print-button";
 import { getCurrentUser } from "@/features/auth/session";
-import { setOrderPaid } from "@/features/deliveries/actions";
-import { PaymentBadge } from "@/features/deliveries/components/payment-badge";
-import { ReceiptSheet } from "@/features/deliveries/components/receipt-sheet";
-import { getDeliveryReceipt } from "@/features/deliveries/queries";
+import { setOrderPaid } from "@/features/orders/actions";
+import { PaymentBadge } from "@/features/orders/components/payment-badge";
+import { ReceiptSheet } from "@/features/orders/components/receipt-sheet";
+import { getDeliveryReceipt } from "@/features/orders/queries";
 import { count, date, money } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Delivery receipt" };
@@ -86,11 +85,10 @@ async function Content({ params }: PageProps<"/orders/[id]">) {
   );
 }
 
-// The data loads inside the boundary, so moving to this page shows its placeholder at once.
 export default function OrderPage(props: PageProps<"/orders/[id]">) {
   return (
-    <Suspense fallback={<PageLoading />}>
+    <PageBoundary>
       <Content {...props} />
-    </Suspense>
+    </PageBoundary>
   );
 }

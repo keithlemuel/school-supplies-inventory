@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 
 import { PageHeader } from "@/components/page-header";
-import { PageLoading } from "@/components/page-loading";
+import { PageBoundary } from "@/components/page-boundary";
 import { getCurrentUser } from "@/features/auth/session";
-import { OrderForm } from "@/features/deliveries/components/order-form";
-import { listCustomers } from "@/features/deliveries/queries";
+import { OrderForm } from "@/features/orders/components/order-form";
+import { listCustomers } from "@/features/orders/queries";
 import { listItems, listUnitsByItem } from "@/features/inventory/queries";
 import { todayInManila } from "@/lib/format";
 
@@ -37,11 +36,10 @@ async function Content() {
   );
 }
 
-// The data loads inside the boundary, so moving to this page shows its placeholder at once.
 export default function NewOrderPage() {
   return (
-    <Suspense fallback={<PageLoading />}>
+    <PageBoundary>
       <Content />
-    </Suspense>
+    </PageBoundary>
   );
 }

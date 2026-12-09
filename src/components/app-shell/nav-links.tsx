@@ -113,14 +113,7 @@ export function MobileTabs() {
                 )}
               >
                 {active ? <span aria-hidden className="absolute inset-x-5 top-0 h-0.5 rounded-b bg-board" /> : null}
-                <span className="relative">
-                  <tab.icon className="size-5.5" />
-                  {tab.badge ? (
-                    <span className="tabular absolute -top-1.5 left-3.5 flex min-w-4.5 items-center justify-center rounded-full bg-old px-1 text-[0.6875rem] leading-[1.125rem] font-bold text-white">
-                      {tab.badge > 99 ? "99+" : tab.badge}
-                    </span>
-                  ) : null}
-                </span>
+                <tab.icon className="size-5.5" />
                 {tab.label}
               </Link>
             </li>

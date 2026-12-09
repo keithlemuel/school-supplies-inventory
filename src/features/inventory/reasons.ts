@@ -15,9 +15,6 @@ export const OUT_REASONS = {
   recount: "Recount found less",
 } as const;
 
-export type InReason = keyof typeof IN_REASONS;
-export type OutReason = keyof typeof OUT_REASONS;
-
 const SHORT: Record<string, string> = {
   delivery: "Delivery",
   returned: "Returned",

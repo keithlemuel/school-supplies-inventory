@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { cn } from "cn";
@@ -9,7 +8,7 @@ import { controlClass } from "@/components/control-class";
 import { Empty } from "@/components/empty";
 import { LinkButton } from "@/components/link-button";
 import { PageHeader } from "@/components/page-header";
-import { PageLoading } from "@/components/page-loading";
+import { PageBoundary } from "@/components/page-boundary";
 import { Select } from "@/components/select";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/features/auth/session";
@@ -83,6 +82,8 @@ async function Content({ searchParams }: PageProps<"/items">) {
           />
         </div>
         <Select
+          // Keyed on the value so the dropdown follows the address bar when a link changes the filter.
+          key={category}
           name="category"
           defaultValue={category}
           aria-label="Category"
@@ -193,11 +194,10 @@ function DeliverySplit({ batches }: { batches: Batch[] }) {
   );
 }
 
-// The data loads inside the boundary, so moving to this page shows its placeholder at once.
 export default function ItemsPage(props: PageProps<"/items">) {
   return (
-    <Suspense fallback={<PageLoading />}>
+    <PageBoundary>
       <Content {...props} />
-    </Suspense>
+    </PageBoundary>
   );
 }

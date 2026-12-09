@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 
 import { PageHeader } from "@/components/page-header";
-import { PageLoading } from "@/components/page-loading";
+import { PageBoundary } from "@/components/page-boundary";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/features/auth/actions";
 import { getCurrentUser } from "@/features/auth/session";
@@ -66,11 +65,10 @@ async function Content() {
   );
 }
 
-// The data loads inside the boundary, so moving to this page shows its placeholder at once.
 export default function SettingsPage() {
   return (
-    <Suspense fallback={<PageLoading />}>
+    <PageBoundary>
       <Content />
-    </Suspense>
+    </PageBoundary>
   );
 }

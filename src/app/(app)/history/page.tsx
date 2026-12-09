@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 
 import { Empty } from "@/components/empty";
 import { LinkButton } from "@/components/link-button";
 import { PageHeader } from "@/components/page-header";
-import { PageLoading } from "@/components/page-loading";
+import { PageBoundary } from "@/components/page-boundary";
 import { Select } from "@/components/select";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/features/auth/session";
@@ -20,7 +19,7 @@ async function Content({ searchParams }: PageProps<"/history">) {
   await getCurrentUser();
   const params = await searchParams;
   const direction = params.direction === "in" || params.direction === "out" ? params.direction : undefined;
-  const reason = typeof params.reason === "string" && params.reason in REASONS ? params.reason : undefined;
+  const reason = typeof params.reason === "string" && Object.hasOwn(REASONS, params.reason) ? params.reason : undefined;
   const page = Math.max(1, Number.parseInt(typeof params.page === "string" ? params.page : "1", 10) || 1);
 
   const { rows, hasMore } = await listMovements({ direction, reason, page });
@@ -40,6 +39,8 @@ async function Content({ searchParams }: PageProps<"/history">) {
 
       <form className="flex flex-wrap gap-2">
         <Select
+          // Keyed on the value so the dropdown follows the address bar when a link changes the filter.
+          key={`direction:${direction ?? ""}`}
           name="direction"
           defaultValue={direction ?? ""}
           aria-label="In or out"
@@ -51,6 +52,7 @@ async function Content({ searchParams }: PageProps<"/history">) {
           className="w-auto min-w-36"
         />
         <Select
+          key={`reason:${reason ?? ""}`}
           name="reason"
           defaultValue={reason ?? ""}
           aria-label="Reason"
@@ -93,11 +95,10 @@ async function Content({ searchParams }: PageProps<"/history">) {
   );
 }
 
-// The data loads inside the boundary, so moving to this page shows its placeholder at once.
 export default function HistoryPage(props: PageProps<"/history">) {
   return (
-    <Suspense fallback={<PageLoading />}>
+    <PageBoundary>
       <Content {...props} />
-    </Suspense>
+    </PageBoundary>
   );
 }

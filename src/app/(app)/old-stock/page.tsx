@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import Link from "next/link";
 import { cn } from "cn";
 
 import { Empty } from "@/components/empty";
 import { PageHeader } from "@/components/page-header";
-import { PageLoading } from "@/components/page-loading";
+import { PageBoundary } from "@/components/page-boundary";
 import { getCurrentUser } from "@/features/auth/session";
 import { AgeLegend, BatchList } from "@/features/inventory/components/batch-list";
 import { getSettings, listOpenBatches, type Batch } from "@/features/inventory/queries";
@@ -90,11 +89,10 @@ async function Content({ searchParams }: PageProps<"/old-stock">) {
   );
 }
 
-// The data loads inside the boundary, so moving to this page shows its placeholder at once.
 export default function OldStockPage(props: PageProps<"/old-stock">) {
   return (
-    <Suspense fallback={<PageLoading />}>
+    <PageBoundary>
       <Content {...props} />
-    </Suspense>
+    </PageBoundary>
   );
 }

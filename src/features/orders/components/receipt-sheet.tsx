@@ -1,6 +1,6 @@
 import { Libre_Franklin } from "next/font/google";
 
-import { date } from "@/lib/format";
+import { date, money } from "@/lib/format";
 import { SHOP_LETTERHEAD } from "@/lib/shop";
 import type { Receipt } from "../queries";
 
@@ -30,7 +30,6 @@ const MIN_ROWS = 24;
 
 const amount = new Intl.NumberFormat("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const quantity = new Intl.NumberFormat("en-PH", { maximumFractionDigits: 2 });
-const peso = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
 
 export function ReceiptSheet({ receipt }: { receipt: Receipt }) {
   const blanks = Math.max(0, MIN_ROWS - receipt.lines.length);
@@ -148,7 +147,7 @@ export function ReceiptSheet({ receipt }: { receipt: Receipt }) {
           className="flex h-[7.5mm] items-center justify-center border text-white tabular-nums"
           style={{ background: TOTAL_BOX, borderColor: NAVY }}
         >
-          {peso.format(receipt.total)}
+          {money(receipt.total)}
         </p>
 
         <span className="mt-[9mm] block border-b border-black" />

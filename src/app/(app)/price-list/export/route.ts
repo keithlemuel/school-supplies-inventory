@@ -4,10 +4,15 @@ import { getPriceList, pricedOnly } from "@/features/inventory/price-list";
 import { todayInManila } from "@/lib/format";
 import { SHOP_NAME } from "@/lib/shop";
 
-/** One spreadsheet cell. Quoted when needed, and never allowed to start a formula. */
+/**
+ * One spreadsheet cell. Quoted when it holds a comma, quote or line break,
+ * and never allowed to start a formula: a spreadsheet runs a cell that begins
+ * with = + - @ (or a tab or line break followed by one), so those get a
+ * leading apostrophe, which the spreadsheet shows as plain text.
+ */
 function cell(value: string | number): string {
-  const text = typeof value === "number" ? value.toFixed(2) : /^[=+\-@]/.test(value) ? `'${value}` : value;
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  const text = typeof value === "number" ? value.toFixed(2) : /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 /** The price list as a spreadsheet file (CSV), for sending to a customer. Only lines with a price. */

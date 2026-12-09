@@ -19,24 +19,41 @@ function fieldErrors(error: z.ZodError): ActionResult {
   return { ok: false, fieldErrors: errors, message: "Check the highlighted fields." };
 }
 
+// The same ceilings the database enforces, so the person gets a plain message
+// instead of a database error.
+const MAX_QUANTITY = 1_000_000;
+const MAX_AMOUNT = 10_000_000;
+
 const wholeNumber = (message: string) =>
   z
     .string()
-    .regex(/^\d+$/, message)
-    .transform(Number);
+    .regex(/^\d{1,9}$/, message)
+    .transform(Number)
+    .refine((n) => n <= MAX_QUANTITY, "That number is too large. The most allowed is 1,000,000.");
 
 const optionalMoney = z
   .string()
-  .regex(/^(\d+(\.\d{1,2})?)?$/, "Enter an amount like 12 or 12.50.")
-  .transform((value) => (value === "" ? null : Number(value)));
+  .regex(/^(\d{1,10}(\.\d{1,2})?)?$/, "Enter an amount like 12 or 12.50.")
+  .transform((value) => (value === "" ? null : Number(value)))
+  .refine((n) => n == null || n <= MAX_AMOUNT, "That amount is too large.");
+
+/** Names are printed and exported, so they may not hide a tab or line break. */
+const NO_CONTROL_CHARACTERS = /^\P{Cc}*$/u;
 
 // ---------------------------------------------------------------------------
 // Items
 // ---------------------------------------------------------------------------
 
 const itemSchema = z.object({
-  name: z.string().min(1, "Enter the item name.").max(120, "Keep the name under 120 characters."),
-  sku: z.string().max(40, "Keep the code under 40 characters."),
+  name: z
+    .string()
+    .min(1, "Enter the item name.")
+    .max(120, "Keep the name under 120 characters.")
+    .regex(NO_CONTROL_CHARACTERS, "Remove the tab or line break from the name."),
+  sku: z
+    .string()
+    .max(40, "Keep the code under 40 characters.")
+    .regex(NO_CONTROL_CHARACTERS, "Remove the tab or line break from the code."),
   categoryId: z.string(),
   unit: z.string().min(1, "Enter how the item is counted, such as pc or box.").max(20, "Keep the unit short."),
   sellingPrice: optionalMoney,
@@ -57,13 +74,15 @@ function parseUnits(formData: FormData, baseUnit: string): UnitInput[] | string 
     const [name, contains, price] = [names[index], holds[index] ?? "", prices[index] ?? ""];
     if (!name && !contains && !price) continue;
     if (!name) return "Name each bigger unit, such as box or ream.";
-    if (name.length > 20) return "Keep unit names short.";
+    if (name.length > 20 || !NO_CONTROL_CHARACTERS.test(name)) return "Keep unit names short, with no tabs or line breaks.";
     if (name.toLowerCase() === baseUnit.toLowerCase()) return `"${name}" is already the smallest unit.`;
     if (units.some((unit) => unit.name.toLowerCase() === name.toLowerCase())) return `"${name}" is listed twice.`;
-    if (!/^\d+$/.test(contains) || Number(contains) < 2) {
+    if (!/^\d{1,7}$/.test(contains) || Number(contains) < 2 || Number(contains) > MAX_QUANTITY) {
       return `Say how many ${baseUnit} one ${name} holds. It has to be 2 or more.`;
     }
-    if (!/^(\d+(\.\d{1,2})?)?$/.test(price)) return `Enter the ${name} price like 275 or 275.50.`;
+    if (!/^(\d{1,10}(\.\d{1,2})?)?$/.test(price) || Number(price) > MAX_AMOUNT) {
+      return `Enter the ${name} price like 275 or 275.50.`;
+    }
     units.push({ name, contains: Number(contains), price: price === "" ? null : Number(price) });
   }
   return units;
@@ -100,11 +119,21 @@ export async function saveItem(_prev: ActionResult, formData: FormData): Promise
   const supabase = await createClient();
   let itemId = id;
   if (id) {
-    const { error } = await supabase
+    // Saved only if nobody else has saved the item since this form was opened.
+    // Otherwise an old form would quietly put back the old prices.
+    const { data: saved, error } = await supabase
       .from("items")
       .update({ ...values, updated_at: new Date().toISOString() })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("updated_at", text(formData, "updatedAt"))
+      .select("id");
     if (error) return itemError(error);
+    if (saved.length === 0) {
+      return {
+        ok: false,
+        message: "Someone changed this item after you opened it. Reload the page to see it as it is now, then make your change again.",
+      };
+    }
   } else {
     const { data, error } = await supabase.from("items").insert(values).select("id").single();
     if (error) return itemError(error);
@@ -141,15 +170,24 @@ export async function setPrice(_prev: ActionResult, formData: FormData): Promise
 
   const supabase = await createClient();
   const id = text(formData, "id");
+  const now = new Date().toISOString();
   // The price list edits both the smallest-unit price (on the item) and the bigger-unit prices.
-  const { error } =
-    text(formData, "kind") === "unit"
-      ? await supabase.from("item_units").update({ selling_price: parsed.data }).eq("id", id)
-      : await supabase
-          .from("items")
-          .update({ selling_price: parsed.data, updated_at: new Date().toISOString() })
-          .eq("id", id);
-  if (error) return fromDbError(error);
+  let changed = 0;
+  if (text(formData, "kind") === "unit") {
+    const { data, error } = await supabase.from("item_units").update({ selling_price: parsed.data }).eq("id", id).select("item_id");
+    if (error) return fromDbError(error);
+    changed = data.length;
+    // The item counts as changed too, so an edit form opened before this cannot undo it.
+    if (data[0]) await supabase.from("items").update({ updated_at: now }).eq("id", data[0].item_id);
+  } else {
+    const { data, error } = await supabase.from("items").update({ selling_price: parsed.data, updated_at: now }).eq("id", id).select("id");
+    if (error) return fromDbError(error);
+    changed = data.length;
+  }
+  // Nothing matched: the row was removed or replaced since this page loaded.
+  if (changed === 0) {
+    return { ok: false, message: "This list is out of date. Reload the page, then change the price." };
+  }
 
   revalidatePath("/", "layout");
   return { ok: true, stamp: Date.now() };
@@ -232,7 +270,7 @@ export async function stockIn(_prev: ActionResult, formData: FormData): Promise<
     p_quantity: baseQuantity,
     p_received_on: input.receivedOn,
     // The cost was typed for the unit received; stock keeps it per smallest unit.
-    p_unit_cost: input.unitCost == null ? undefined : Math.round((input.unitCost / per) * 100) / 100,
+    p_unit_cost: input.unitCost == null ? undefined : Math.round((input.unitCost / per) * 10_000) / 10_000,
     p_supplier: input.supplier || undefined,
     p_note: input.note || undefined,
     p_reason: input.reason,

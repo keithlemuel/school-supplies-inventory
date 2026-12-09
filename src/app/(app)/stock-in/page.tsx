@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 
 import { PageHeader } from "@/components/page-header";
-import { PageLoading } from "@/components/page-loading";
+import { PageBoundary } from "@/components/page-boundary";
 import { getCurrentUser } from "@/features/auth/session";
 import { StockInForm } from "@/features/inventory/components/stock-forms";
 import { listItemOptions } from "@/features/inventory/queries";
@@ -24,6 +23,8 @@ async function Content({ searchParams }: PageProps<"/stock-in">) {
       />
       <div className="max-w-2xl rounded-lg border bg-card p-4 sm:p-6">
         <StockInForm
+          // A different item in the address starts the form over.
+          key={requested ?? ""}
           items={items}
           today={todayInManila()}
           defaultItemId={items.some((item) => item.id === requested) ? requested : undefined}
@@ -33,11 +34,10 @@ async function Content({ searchParams }: PageProps<"/stock-in">) {
   );
 }
 
-// The data loads inside the boundary, so moving to this page shows its placeholder at once.
 export default function StockInPage(props: PageProps<"/stock-in">) {
   return (
-    <Suspense fallback={<PageLoading />}>
+    <PageBoundary>
       <Content {...props} />
-    </Suspense>
+    </PageBoundary>
   );
 }

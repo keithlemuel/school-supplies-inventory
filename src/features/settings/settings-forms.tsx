@@ -105,9 +105,14 @@ function CategoryRow({ category, sub = false }: { category: { id: string; name: 
   const remove = useFormAction(deleteCategory);
   // Renaming stays open until a save goes through: a successful save changes
   // the stamp, which no longer matches the one remembered when it was opened.
-  const [opened, setOpened] = useState<{ stamp: number | undefined } | null>(null);
+  // `seen` is the result already on screen when renaming opened: only a newer
+  // one is shown, so an old error does not greet a fresh rename.
+  const [opened, setOpened] = useState<{ stamp: number | undefined; seen: unknown } | null>(null);
   const editing = opened !== null && opened.stamp === rename.state.stamp;
-  const renameError = rename.state.fieldErrors?.name ?? rename.state.message;
+  const renameError =
+    opened && rename.state !== opened.seen ? (rename.state.fieldErrors?.name ?? rename.state.message) : undefined;
+  // Deleting takes two taps: it changes every item in the category and cannot be undone.
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const indent = sub ? "pl-8" : "pl-3";
 
   if (editing) {
@@ -142,17 +147,30 @@ function CategoryRow({ category, sub = false }: { category: { id: string; name: 
   return (
     <div className={`py-1.5 pr-1.5 ${indent}`}>
       <div className="flex items-center justify-between gap-3">
-        <span className={`min-w-0 truncate ${sub ? "" : "font-semibold"}`}>{category.name}</span>
+        <span className={`min-w-0 truncate ${sub ? "" : "font-semibold"}`}>
+          {category.name}
+          {confirmingDelete ? <span className="font-normal text-destructive"> : delete this category?</span> : null}
+        </span>
         <span className="flex shrink-0 items-center">
-          <Button variant="ghost" size="sm" onClick={() => setOpened({ stamp: rename.state.stamp })}>
+          <Button variant="ghost" size="sm" onClick={() => setOpened({ stamp: rename.state.stamp, seen: rename.state })}>
             Rename<span className="sr-only"> {category.name}</span>
           </Button>
-          <form action={remove.action} onSubmit={remove.onSubmit}>
-            <input type="hidden" name="id" value={category.id} />
-            <Button type="submit" variant="ghost" size="sm" disabled={remove.pending} className="text-destructive">
+          {confirmingDelete ? (
+            <form action={remove.action} onSubmit={remove.onSubmit} className="flex items-center">
+              <input type="hidden" name="id" value={category.id} />
+              <Button type="submit" variant="ghost" size="sm" disabled={remove.pending} className="font-bold text-destructive">
+                {remove.pending ? "Deleting…" : "Yes, delete"}
+                <span className="sr-only"> {category.name}</span>
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setConfirmingDelete(false)}>
+                Keep
+              </Button>
+            </form>
+          ) : (
+            <Button variant="ghost" size="sm" onClick={() => setConfirmingDelete(true)} className="text-destructive">
               Delete<span className="sr-only"> {category.name}</span>
             </Button>
-          </form>
+          )}
         </span>
       </div>
       {remove.state.message ? <p className="pb-1 text-sm font-medium text-destructive">{remove.state.message}</p> : null}

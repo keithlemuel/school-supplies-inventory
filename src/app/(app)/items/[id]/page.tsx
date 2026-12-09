@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PackageMinus, PackagePlus, Pencil } from "lucide-react";
@@ -7,7 +6,7 @@ import { PackageMinus, PackagePlus, Pencil } from "lucide-react";
 import { Empty } from "@/components/empty";
 import { LinkButton } from "@/components/link-button";
 import { PageHeader } from "@/components/page-header";
-import { PageLoading } from "@/components/page-loading";
+import { PageBoundary } from "@/components/page-boundary";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/features/auth/session";
 import { setItemArchived } from "@/features/inventory/actions";
@@ -182,11 +181,10 @@ async function Content({ params }: PageProps<"/items/[id]">) {
   );
 }
 
-// The data loads inside the boundary, so moving to this page shows its placeholder at once.
 export default function ItemPage(props: PageProps<"/items/[id]">) {
   return (
-    <Suspense fallback={<PageLoading />}>
+    <PageBoundary>
       <Content {...props} />
-    </Suspense>
+    </PageBoundary>
   );
 }

@@ -47,6 +47,8 @@ const created = await admin.auth.admin.createUser({
   password: DEMO_PASSWORD,
   email_confirm: true,
   user_metadata: { full_name: "Demo Owner", username: DEMO_USERNAME },
+  // Marks the account as staff; without it the account exists but can see nothing.
+  app_metadata: { staff: true },
 });
 if (created.error && !/already/i.test(created.error.message)) check("Create demo user", created);
 check("Sign in", await staff.auth.signInWithPassword({ email: DEMO_EMAIL, password: DEMO_PASSWORD }));

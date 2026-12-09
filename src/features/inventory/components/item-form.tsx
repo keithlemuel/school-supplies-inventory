@@ -48,7 +48,13 @@ export function ItemForm({
   return (
     <form action={action} onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-5">
       <FormMessage ok={false} message={state.message} />
-      {item ? <input type="hidden" name="id" value={item.id} /> : null}
+      {item ? (
+        <>
+          <input type="hidden" name="id" value={item.id} />
+          {/* When this copy of the item was loaded. The save is refused if someone else has saved it since. */}
+          <input type="hidden" name="updatedAt" value={item.updatedAt} />
+        </>
+      ) : null}
 
       <Field label="Item name" htmlFor="name" error={errors.name} hint="The name you look for on the shelf, such as “Notebook, 80 leaves”.">
         <TextInput id="name" name="name" defaultValue={item?.name} autoFocus={!item} aria-invalid={invalid("name")} />

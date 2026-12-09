@@ -59,7 +59,9 @@ export function OrderForm({ items, customers, today }: { items: OrderItem[]; cus
 
   const [customerName, setCustomerName] = useState("");
   const [address, setAddress] = useState("");
-  const [addressTyped, setAddressTyped] = useState(false);
+  // True while the address shown is one this form filled in from a known
+  // customer, as opposed to one the person typed.
+  const [addressFilledIn, setAddressFilledIn] = useState(false);
   const [rows, setRows] = useState<Row[]>(() => [blankRow(0), blankRow(1), blankRow(2)]);
   const [nextKey, setNextKey] = useState(3);
 
@@ -112,9 +114,14 @@ export function OrderForm({ items, customers, today }: { items: OrderItem[]; cus
               suggestions={customerSuggestions}
               onChange={(name) => {
                 setCustomerName(name);
-                // A known customer brings their address along, unless one was typed already.
+                // A known customer brings their address along. It is taken back
+                // out when the name changes to someone else, so one customer's
+                // address never ends up on another's receipt. An address the
+                // person typed themselves is left alone.
+                if (address !== "" && !addressFilledIn) return;
                 const known = customers.find((customer) => customer.name.toLowerCase() === name.trim().toLowerCase());
-                if (known?.address && !addressTyped) setAddress(known.address);
+                setAddress(known?.address ?? "");
+                setAddressFilledIn(Boolean(known?.address));
               }}
             />
           </Field>
@@ -125,7 +132,7 @@ export function OrderForm({ items, customers, today }: { items: OrderItem[]; cus
               value={address}
               onChange={(event) => {
                 setAddress(event.target.value);
-                setAddressTyped(true);
+                setAddressFilledIn(false);
               }}
             />
           </Field>

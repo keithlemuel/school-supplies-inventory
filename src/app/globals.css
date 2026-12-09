@@ -69,7 +69,7 @@
   }
 }
 
-/* The month marks on the age ruler: a short tick every twelfth of the bar. */
+/* The marks on the age ruler: a short tick every twelfth of the bar (a month each at the default 180 days). */
 @utility ruler-ticks {
   background-image: repeating-linear-gradient(
     to right,

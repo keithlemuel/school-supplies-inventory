@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
 import { Plus } from "lucide-react";
 import { cn } from "cn";
 
@@ -8,11 +7,11 @@ import { Empty } from "@/components/empty";
 import { SubmitButton } from "@/components/form";
 import { LinkButton } from "@/components/link-button";
 import { PageHeader } from "@/components/page-header";
-import { PageLoading } from "@/components/page-loading";
+import { PageBoundary } from "@/components/page-boundary";
 import { getCurrentUser } from "@/features/auth/session";
-import { setOrderPaid } from "@/features/deliveries/actions";
-import { PaymentBadge } from "@/features/deliveries/components/payment-badge";
-import { getUnpaidSummary, listDeliveryReceipts, type PaymentFilter } from "@/features/deliveries/queries";
+import { setOrderPaid } from "@/features/orders/actions";
+import { PaymentBadge } from "@/features/orders/components/payment-badge";
+import { getUnpaidSummary, listDeliveryReceipts, type PaymentFilter } from "@/features/orders/queries";
 import { count, date, money } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Orders" };
@@ -27,7 +26,17 @@ async function Content({ searchParams }: PageProps<"/orders">) {
   await getCurrentUser();
   const params = await searchParams;
   const payment = SHOW.find((option) => option.key && option.key === params.show)?.key;
-  const [receipts, unpaid] = await Promise.all([listDeliveryReceipts({ payment }), getUnpaidSummary()]);
+  const page = Math.max(1, Number.parseInt(typeof params.page === "string" ? params.page : "1", 10) || 1);
+  const [{ rows: receipts, hasMore }, unpaid] = await Promise.all([
+    listDeliveryReceipts({ payment, page }),
+    getUnpaidSummary(),
+  ]);
+  const pageHref = (target: number) => {
+    const query = new URLSearchParams();
+    if (payment) query.set("show", payment);
+    if (target > 1) query.set("page", String(target));
+    return query.size > 0 ? `/orders?${query}` : "/orders";
+  };
 
   return (
     <>
@@ -132,15 +141,30 @@ async function Content({ searchParams }: PageProps<"/orders">) {
           </table>
         </div>
       )}
+
+      {page > 1 || hasMore ? (
+        <div className="mt-4 flex items-center gap-2">
+          {page > 1 ? (
+            <LinkButton href={pageHref(page - 1)} variant="outline" size="sm">
+              Newer
+            </LinkButton>
+          ) : null}
+          {hasMore ? (
+            <LinkButton href={pageHref(page + 1)} variant="outline" size="sm">
+              Older
+            </LinkButton>
+          ) : null}
+          <span className="text-sm text-muted-foreground">Page {page}</span>
+        </div>
+      ) : null}
     </>
   );
 }
 
-// The data loads inside the boundary, so moving to this page shows its placeholder at once.
 export default function OrdersPage(props: PageProps<"/orders">) {
   return (
-    <Suspense fallback={<PageLoading />}>
+    <PageBoundary>
       <Content {...props} />
-    </Suspense>
+    </PageBoundary>
   );
 }

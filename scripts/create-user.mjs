@@ -52,24 +52,40 @@ function askHidden(question) {
   });
 }
 
-const password = await askHidden(`Password for ${username} (at least 8 characters): `);
-if (password.length < 8) {
+const password = await askHidden(`Password for ${username} (at least 10 characters): `);
+if (password.length < 10) {
   console.error("Password too short.");
   process.exit(1);
 }
 
 const supabase = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
+
+// Checked up front: a clash on the username otherwise surfaces as a vague database error.
+const { data: users, error: listError } = await supabase.auth.admin.listUsers({ perPage: 1000 });
+if (listError) {
+  console.error(`Could not reach Supabase: ${listError.message}`);
+  process.exit(1);
+}
+const taken = users.users.some(
+  (user) => user.user_metadata?.username === username || user.email?.split("@")[0].toLowerCase() === username,
+);
+if (taken) {
+  console.error(`The username "${username}" is taken. Pick another.`);
+  process.exit(1);
+}
+
 const { error } = await supabase.auth.admin.createUser({
   email: `${username}@${STAFF_EMAIL_DOMAIN}`,
   password,
   email_confirm: true,
   user_metadata: { full_name: values.name, username },
+  // Marks the account as staff. Only the admin tools can set this; without it
+  // the account exists but can see nothing.
+  app_metadata: { staff: true },
 });
 if (error) {
   console.error(`Could not create the sign-in: ${error.message}`);
-  if (/already/i.test(error.message)) {
-    console.error(`The username "${username}" is taken. Pick another.`);
-  } else if (/email/i.test(error.message)) {
+  if (/email/i.test(error.message) && !/already/i.test(error.message)) {
     console.error(
       `Supabase did not accept the made-up address ${username}@${STAFF_EMAIL_DOMAIN}.\n` +
         "Set STAFF_EMAIL_DOMAIN to a domain you own, in .env.local and in Vercel, then run this again.",

@@ -11,7 +11,6 @@ export const buttonVariants = cva(
         accent: "bg-pencil text-board-deep hover:bg-pencil-deep",
         outline: "border-input bg-white text-foreground hover:bg-muted",
         ghost: "text-foreground hover:bg-muted",
-        destructive: "bg-destructive text-white hover:bg-[color-mix(in_oklch,var(--color-destructive),black_12%)]",
       },
       size: {
         default: "h-10 px-4 text-[0.95rem]",

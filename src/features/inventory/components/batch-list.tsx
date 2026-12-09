@@ -14,15 +14,13 @@ export function BatchList({
   batches,
   settings,
   showItem = false,
-  className,
 }: {
   batches: Batch[];
   settings: Settings;
   showItem?: boolean;
-  className?: string;
 }) {
   return (
-    <ul className={cn("divide-y rounded-lg border bg-card", className)}>
+    <ul className="divide-y rounded-lg border bg-card">
       {batches.map((batch) => (
         <li key={batch.id} className="grid gap-x-5 gap-y-2 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
           <div className="min-w-0">

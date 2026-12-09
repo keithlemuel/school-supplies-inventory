@@ -10,16 +10,6 @@ const BAND: Record<AgeBand, { label: string; text: string; fill: string; tint: s
   old: { label: "Old", text: "text-old", fill: "bg-old", tint: "border-old/35 bg-old/8" },
 };
 
-export function toBand(value: string | null | undefined): AgeBand {
-  return value === "old" || value === "aging" ? value : "new";
-}
-
-/** Which band a number of days falls in, for places that only know the oldest age. */
-export function bandForDays(days: number | null | undefined, agingAfter: number, oldAfter: number): AgeBand {
-  if (days == null) return "new";
-  return days >= oldAfter ? "old" : days >= agingAfter ? "aging" : "new";
-}
-
 /** "Old", "Aging" or "New", marked the way a pen would mark a box. */
 export function AgeBadge({ band, className }: { band: AgeBand; className?: string }) {
   const style = BAND[band];

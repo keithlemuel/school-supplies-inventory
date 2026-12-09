@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import { History, Hourglass, LogOut, Menu, ReceiptText, Settings, Tags } from "lucide-react";
 
 import { MobileMenu } from "@/components/app-shell/mobile-menu";
 import { MobileTabs, NavLinks } from "@/components/app-shell/nav-links";
 import { signOut } from "@/features/auth/actions";
 import { getCurrentUser } from "@/features/auth/session";
-import { listOpenBatches } from "@/features/inventory/queries";
+import { countOpenBatches } from "@/features/inventory/queries";
 import { Brand } from "@/components/brand";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -74,23 +74,20 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </div>
 
       <Suspense>
-        <MobileNav />
+        <MobileTabs />
       </Suspense>
     </div>
   );
 }
 
-async function countOldBatches() {
+/** How many deliveries count as old. Shown in three places, asked for once per page load. */
+const countOldBatches = cache(async () => {
   await getCurrentUser();
-  return (await listOpenBatches({ bands: ["old"] })).length;
-}
+  return countOpenBatches("old");
+});
 
 async function Sidebar() {
   return <NavLinks oldBatches={await countOldBatches()} />;
-}
-
-function MobileNav() {
-  return <MobileTabs />;
 }
 
 /** A red dot on the phone menu button while there is old stock to clear, since Old stock is inside that menu. */

@@ -5,7 +5,7 @@ export type Category = { id: string; name: string; parent_id: string | null };
 export type CategoryNode = { id: string; name: string; children: { id: string; name: string }[] };
 
 /** What sits between a main category and its subcategory when both are shown: "Pens › Markers". */
-export const CATEGORY_SEPARATOR = " › ";
+const CATEGORY_SEPARATOR = " › ";
 
 export function categoryPath(parent: string | null | undefined, name: string | null | undefined): string | null {
   if (!name) return null;
