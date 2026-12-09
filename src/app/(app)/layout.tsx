@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { cache, Suspense } from "react";
-import { History, Hourglass, LogOut, Menu, ReceiptText, Settings, Tags } from "lucide-react";
+import { LogOut, Menu } from "lucide-react";
 
 import { MobileMenu } from "@/components/app-shell/mobile-menu";
-import { MobileTabs, NavLinks } from "@/components/app-shell/nav-links";
-import { signOut } from "@/features/auth/actions";
+import { MenuLinks, MobileTabs, NavLinks, OldStockBadge } from "@/components/app-shell/nav-links";
+import { SignOutForm } from "@/components/app-shell/sign-out-form";
 import { getCurrentUser } from "@/features/auth/session";
 import { countOpenBatches } from "@/features/inventory/queries";
 import { Brand } from "@/components/brand";
@@ -27,8 +27,14 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </aside>
 
       <div className="flex min-w-0 flex-col">
-        {/* Phone only: a slim bar with the name and the less-used pages. */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-board pr-2 pl-4 text-white lg:hidden print:hidden">
+        {/*
+          Phone only: a slim bar with the name and the less-used pages.
+          `data-covers` tells dropdowns and the calendar how much of the top of the screen it hides.
+        */}
+        <header
+          data-covers="top"
+          className="sticky top-0 z-30 flex h-14 items-center justify-between bg-board pr-2 pl-4 text-white lg:hidden print:hidden"
+        >
           <Link href="/" className="min-w-0 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-white/60">
             <Brand markClassName="size-8" onDark />
           </Link>
@@ -45,26 +51,24 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
               </>
             }
           >
-            <Suspense fallback={<OldStockMenuLink count={0} />}>
-              <OldStockMenuItem />
+            {/*
+              The links mark the page you are on. For an item's or an order's page the address is only known
+              when someone visits, so that part waits in a Suspense, the same as the tab bar below.
+            */}
+            <Suspense>
+              <MenuLinks
+                oldStock={
+                  <Suspense>
+                    <OldStockCount />
+                  </Suspense>
+                }
+              />
             </Suspense>
-            <Link href="/orders" className="flex h-11 items-center gap-3 rounded px-3 font-medium hover:bg-muted">
-              <ReceiptText className="size-4.5" /> Orders
-            </Link>
-            <Link href="/price-list" className="flex h-11 items-center gap-3 rounded px-3 font-medium hover:bg-muted">
-              <Tags className="size-4.5" /> Price list
-            </Link>
-            <Link href="/history" className="flex h-11 items-center gap-3 rounded px-3 font-medium hover:bg-muted">
-              <History className="size-4.5" /> History
-            </Link>
-            <Link href="/settings" className="flex h-11 items-center gap-3 rounded px-3 font-medium hover:bg-muted">
-              <Settings className="size-4.5" /> Settings
-            </Link>
-            <form action={signOut}>
+            <SignOutForm>
               <button className="flex h-11 w-full items-center gap-3 rounded px-3 font-medium hover:bg-muted">
                 <LogOut className="size-4.5" /> Sign out
               </button>
-            </form>
+            </SignOutForm>
           </MobileMenu>
         </header>
 
@@ -95,26 +99,13 @@ async function OldStockDot() {
   const old = await countOldBatches();
   if (old === 0) return null;
   return (
-    <span aria-hidden className="absolute -top-0.5 -right-1 size-2.5 rounded-full bg-[#e0685e] ring-2 ring-board" />
+    <span aria-hidden className="absolute -top-0.5 -right-1 size-2.5 rounded-full bg-old-on-board ring-2 ring-board" />
   );
 }
 
-async function OldStockMenuItem() {
-  return <OldStockMenuLink count={await countOldBatches()} />;
-}
-
-function OldStockMenuLink({ count }: { count: number }) {
-  return (
-    <Link href="/old-stock" className="flex h-11 items-center gap-3 rounded px-3 font-medium hover:bg-muted">
-      <Hourglass className="size-4.5" /> Old stock
-      {count > 0 ? (
-        <span className="tabular ml-auto rounded-full bg-old px-2 py-px text-xs font-bold text-white">
-          {count > 99 ? "99+" : count}
-          <span className="sr-only"> old {count === 1 ? "delivery" : "deliveries"}</span>
-        </span>
-      ) : null}
-    </Link>
-  );
+/** The count beside Old stock in the phone menu. */
+async function OldStockCount() {
+  return <OldStockBadge count={await countOldBatches()} />;
 }
 
 async function Account() {
@@ -125,7 +116,7 @@ async function Account() {
         <p className="truncate text-sm font-semibold">{user.fullName}</p>
         <p className="truncate text-xs text-white/60">{user.username}</p>
       </div>
-      <form action={signOut}>
+      <SignOutForm>
         <button
           title="Sign out"
           className="flex size-9 items-center justify-center rounded-md text-white/75 outline-none hover:bg-white/10 hover:text-white focus-visible:ring-3 focus-visible:ring-white/60"
@@ -133,7 +124,7 @@ async function Account() {
           <LogOut className="size-4.5" />
           <span className="sr-only">Sign out</span>
         </button>
-      </form>
+      </SignOutForm>
     </div>
   );
 }

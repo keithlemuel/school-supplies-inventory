@@ -9,11 +9,19 @@ import { Empty } from "@/components/empty";
 import { LinkButton } from "@/components/link-button";
 import { PageHeader } from "@/components/page-header";
 import { PageBoundary } from "@/components/page-boundary";
+import { Pager } from "@/components/pager";
 import { Select } from "@/components/select";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/features/auth/session";
 import { categoryOptions, categorySelectOptions } from "@/features/inventory/categories";
-import { listCategories, listItems, listOpenBatches, type Batch, type ItemFilter } from "@/features/inventory/queries";
+import {
+  ITEMS_PAGE_SIZE,
+  listCategories,
+  listItemsPage,
+  listOpenBatches,
+  type Batch,
+  type ItemFilter,
+} from "@/features/inventory/queries";
 import { count, date, money, qty } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Items" };
@@ -34,12 +42,14 @@ async function Content({ searchParams }: PageProps<"/items">) {
   const q = one(params.q).trim();
   const category = one(params.category);
   const show = SHOW.find((option) => option.key === one(params.show))?.key;
+  const requestedPage = Math.max(1, Number.parseInt(one(params.page), 10) || 1);
 
-  const [categories, items, batches] = await Promise.all([
+  const [categories, { rows: items, total, page }] = await Promise.all([
     listCategories(),
-    listItems({ q, category, show }),
-    listOpenBatches(),
+    listItemsPage({ q, category, show }, requestedPage),
   ]);
+  // Only the deliveries of the items on this page: a big store has far too many to load them all.
+  const batches = await listOpenBatches({ itemIds: items.map((item) => item.id) });
   // What is left of each delivery, per item, oldest first.
   const deliveries = new Map<string, Batch[]>();
   for (const batch of batches) {
@@ -47,11 +57,13 @@ async function Content({ searchParams }: PageProps<"/items">) {
   }
   const filtered = Boolean(q || category || show);
 
-  const hrefFor = (key: ItemFilter["show"]) => {
+  // Changing the search or a filter starts again from the first page; only the pager passes a page.
+  const hrefFor = (key: ItemFilter["show"], target = 1) => {
     const next = new URLSearchParams();
     if (q) next.set("q", q);
     if (category) next.set("category", category);
     if (key) next.set("show", key);
+    if (target > 1) next.set("page", String(target));
     const query = next.toString();
     return query ? `/items?${query}` : "/items";
   };
@@ -126,9 +138,12 @@ async function Content({ searchParams }: PageProps<"/items">) {
             </Empty>
           )
         ) : (
+          // One table for every screen. On a phone (below sm) the header row is
+          // hidden and each row is laid out as a card instead, so nothing has
+          // to scroll sideways; the max-sm classes are that phone layout.
           <div className="overflow-x-auto rounded-lg border bg-card">
-            <table className="w-full text-left text-[0.95rem]">
-              <thead className="border-b text-sm text-muted-foreground">
+            <table className="w-full text-left text-[0.95rem] max-sm:block">
+              <thead className="border-b text-sm text-muted-foreground max-sm:hidden">
                 <tr>
                   <th className="px-4 py-2.5 font-semibold">Item</th>
                   <th className="px-4 py-2.5 text-right font-semibold">On hand</th>
@@ -136,36 +151,58 @@ async function Content({ searchParams }: PageProps<"/items">) {
                   <th className="hidden px-4 py-2.5 text-right font-semibold md:table-cell">Price</th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
-                {items.map((item) => (
-                  <tr key={item.id} className="hover:bg-muted/50">
-                    <td className="px-4 py-3">
-                      <Link href={`/items/${item.id}`} className="font-semibold underline-offset-4 outline-none hover:underline focus-visible:underline">
-                        {item.name}
-                      </Link>
-                      <span className="block text-sm text-muted-foreground">
-                        {[item.categoryName, item.sku].filter(Boolean).join(", ") || "No category"}
-                      </span>
-                    </td>
-                    <td className="tabular px-4 py-3 text-right whitespace-nowrap">
-                      <span className={cn("block font-bold", item.onHand === 0 && "text-old")}>{qty(item.onHand, item.unit)}</span>
-                      {item.isLow ? <span className="block text-sm font-semibold text-aging">Running low</span> : null}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <DeliverySplit batches={deliveries.get(item.id) ?? []} />
-                    </td>
-                    <td className="tabular hidden px-4 py-3 text-right whitespace-nowrap md:table-cell">{money(item.sellingPrice)}</td>
-                  </tr>
-                ))}
+              <tbody className="divide-y max-sm:block">
+                {items.map((item) => {
+                  const itemDeliveries = deliveries.get(item.id) ?? [];
+                  return (
+                    <tr
+                      key={item.id}
+                      className="hover:bg-muted/50 max-sm:relative max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-2 max-sm:px-4 max-sm:py-3"
+                    >
+                      <td className="px-4 py-3 max-sm:block max-sm:p-0 max-sm:wrap-anywhere">
+                        {/* On a phone the link covers the whole card, so a tap anywhere on it opens the item. */}
+                        <Link
+                          href={`/items/${item.id}`}
+                          className="font-semibold underline-offset-4 outline-none hover:underline focus-visible:underline max-sm:after:absolute max-sm:after:inset-0"
+                        >
+                          {item.name}
+                        </Link>
+                        <span className="block text-sm text-muted-foreground">
+                          {[item.categoryName, item.sku].filter(Boolean).join(", ") || "No category"}
+                        </span>
+                      </td>
+                      <td className="tabular px-4 py-3 text-right whitespace-nowrap max-sm:block max-sm:p-0">
+                        <span className={cn("block font-bold", item.onHand === 0 && "text-old")}>{qty(item.onHand, item.unit)}</span>
+                        {item.isLow ? <span className="block text-sm font-semibold text-aging">Running low</span> : null}
+                      </td>
+                      <td
+                        className={cn(
+                          "px-4 py-3 whitespace-nowrap max-sm:col-span-2 max-sm:block max-sm:p-0",
+                          // A card with nothing in stock skips this part rather than showing a dash.
+                          itemDeliveries.length === 0 && "max-sm:hidden",
+                        )}
+                      >
+                        <span className="mb-1 block text-sm text-muted-foreground sm:hidden">Left from each delivery</span>
+                        <DeliverySplit batches={itemDeliveries} />
+                      </td>
+                      <td className="tabular hidden px-4 py-3 text-right whitespace-nowrap max-sm:col-span-2 max-sm:block max-sm:p-0 max-sm:text-left md:table-cell">
+                        <span className="text-sm text-muted-foreground sm:hidden">Price </span>
+                        {money(item.sellingPrice)}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
-        {items.length > 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">
-            {count(items.length)} {items.length === 1 ? "item" : "items"}
-          </p>
-        ) : null}
+        <Pager
+          page={page}
+          total={total}
+          pageSize={ITEMS_PAGE_SIZE}
+          noun={{ one: "item", many: "items" }}
+          hrefFor={(target) => hrefFor(show, target)}
+        />
       </div>
     </>
   );

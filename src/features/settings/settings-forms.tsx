@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Field, FormMessage, TextInput } from "@/components/form";
 import { Select } from "@/components/select";
@@ -20,19 +20,17 @@ export function SettingsForm({ settings }: { settings: Settings }) {
       <div className="grid gap-5 sm:grid-cols-2">
         <Field
           label="Stock is aging after"
-          htmlFor="agingAfterDays"
           error={errors.agingAfterDays}
           hint="Days since it was received. 90 days is about one school term."
         >
-          <TextInput id="agingAfterDays" name="agingAfterDays" inputMode="numeric" defaultValue={settings.agingAfterDays} />
+          <TextInput name="agingAfterDays" inputMode="numeric" defaultValue={settings.agingAfterDays} />
         </Field>
         <Field
           label="Stock is old after"
-          htmlFor="oldAfterDays"
           error={errors.oldAfterDays}
           hint="Old stock is listed on the Old stock page to sell off or dispose."
         >
-          <TextInput id="oldAfterDays" name="oldAfterDays" inputMode="numeric" defaultValue={settings.oldAfterDays} />
+          <TextInput name="oldAfterDays" inputMode="numeric" defaultValue={settings.oldAfterDays} />
         </Field>
       </div>
       <div>
@@ -48,30 +46,27 @@ export function AddCategoryForm({ mains }: { mains: { id: string; name: string }
   const { state, pending, onSubmit, action } = useFormAction(addCategory);
   return (
     <form action={action} onSubmit={onSubmit} className="flex flex-col gap-1.5">
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="flex min-w-44 flex-1 flex-col gap-1.5 sm:max-w-xs">
-          <label htmlFor="category-name" className="text-sm font-semibold">
-            New category
-          </label>
-          <TextInput key={state.stamp ?? 0} id="category-name" name="name" placeholder="Markers" autoComplete="off" />
-        </div>
-        <div className="flex min-w-44 flex-col gap-1.5">
-          <label htmlFor="category-parent" className="text-sm font-semibold">
-            Goes inside
-          </label>
-          <Select
-            key={state.stamp ?? 0}
-            id="category-parent"
-            name="parentId"
-            defaultValue=""
-            options={[{ value: "", label: "Nothing (a main category)" }, ...mains.map((main) => ({ value: main.id, label: main.name }))]}
-          />
-        </div>
-        <Button type="submit" variant="outline" disabled={pending}>
-          Add
-        </Button>
+      {/* Lined up by their tops, so an error under the name does not pull the other boxes down with it. */}
+      <div className="flex flex-wrap items-start gap-2">
+        <Field label="New category" error={state.fieldErrors?.name} className="min-w-44 flex-1 sm:max-w-xs">
+          <TextInput key={state.stamp ?? 0} name="name" placeholder="Markers" autoComplete="off" />
+        </Field>
+        <Field label="Goes inside" className="min-w-44">
+          {/* The button shares the dropdown's row so it sits level with the boxes, not with the labels above them. */}
+          <div className="flex flex-wrap gap-2">
+            <Select
+              key={state.stamp ?? 0}
+              name="parentId"
+              defaultValue=""
+              options={[{ value: "", label: "Nothing (a main category)" }, ...mains.map((main) => ({ value: main.id, label: main.name }))]}
+              className="w-auto"
+            />
+            <Button type="submit" variant="outline" disabled={pending}>
+              Add
+            </Button>
+          </div>
+        </Field>
       </div>
-      {state.fieldErrors?.name ? <p className="text-sm font-medium text-destructive">{state.fieldErrors.name}</p> : null}
       <FormMessage ok={false} message={state.message} />
     </form>
   );
@@ -113,6 +108,7 @@ function CategoryRow({ category, sub = false }: { category: { id: string; name: 
     opened && rename.state !== opened.seen ? (rename.state.fieldErrors?.name ?? rename.state.message) : undefined;
   // Deleting takes two taps: it changes every item in the category and cannot be undone.
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const renameErrorId = useId();
   const indent = sub ? "pl-8" : "pl-3";
 
   if (editing) {
@@ -125,6 +121,7 @@ function CategoryRow({ category, sub = false }: { category: { id: string; name: 
             defaultValue={category.name}
             aria-label={`New name for ${category.name}`}
             aria-invalid={Boolean(renameError) || undefined}
+            aria-describedby={renameError ? renameErrorId : undefined}
             autoComplete="off"
             autoFocus
             onKeyDown={(event) => {
@@ -139,7 +136,11 @@ function CategoryRow({ category, sub = false }: { category: { id: string; name: 
             Cancel
           </Button>
         </form>
-        {renameError ? <p className="mt-1.5 text-sm font-medium text-destructive">{renameError}</p> : null}
+        {renameError ? (
+          <p id={renameErrorId} className="mt-1.5 text-sm font-medium text-destructive">
+            {renameError}
+          </p>
+        ) : null}
       </div>
     );
   }

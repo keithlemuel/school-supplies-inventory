@@ -28,7 +28,6 @@ export function ItemForm({
 }) {
   const { state, pending, onSubmit, action } = useFormAction(saveItem);
   const errors = state.fieldErrors ?? {};
-  const invalid = (name: string) => Boolean(errors[name]) || undefined;
 
   const [baseUnit, setBaseUnit] = useState(item?.unit ?? "pc");
   const [rows, setRows] = useState<UnitRow[]>(() =>
@@ -56,38 +55,30 @@ export function ItemForm({
         </>
       ) : null}
 
-      <Field label="Item name" htmlFor="name" error={errors.name} hint="The name you look for on the shelf, such as “Notebook, 80 leaves”.">
-        <TextInput id="name" name="name" defaultValue={item?.name} autoFocus={!item} aria-invalid={invalid("name")} />
+      <Field label="Item name" error={errors.name} hint="The name you look for on the shelf, such as “Notebook, 80 leaves”.">
+        <TextInput name="name" defaultValue={item?.name} autoFocus={!item} />
       </Field>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Category" htmlFor="categoryId" optional hint="Add categories and subcategories in Settings.">
+        <Field label="Category" optional hint="Add categories and subcategories in Settings.">
           <Select
-            id="categoryId"
             name="categoryId"
             defaultValue={item?.categoryId ?? ""}
             options={categorySelectOptions(categories, "No category")}
           />
         </Field>
-        <Field label="Item code" htmlFor="sku" optional error={errors.sku} hint="Your own code or the barcode number.">
-          <TextInput id="sku" name="sku" defaultValue={item?.sku ?? ""} aria-invalid={invalid("sku")} />
+        <Field label="Item code" optional error={errors.sku} hint="Your own code or the barcode number.">
+          <TextInput name="sku" defaultValue={item?.sku ?? ""} />
         </Field>
         <Field
           label="Smallest unit"
-          htmlFor="unit"
           error={errors.unit}
           hint="The smallest unit you sell it in. Stock is counted in this: pc, pack, sheet…"
         >
-          <TextInput
-            id="unit"
-            name="unit"
-            value={baseUnit}
-            onChange={(event) => setBaseUnit(event.target.value)}
-            aria-invalid={invalid("unit")}
-          />
+          <TextInput name="unit" value={baseUnit} onChange={(event) => setBaseUnit(event.target.value)} />
         </Field>
-        <Field label={`Price per ${smallest}`} htmlFor="sellingPrice" optional error={errors.sellingPrice} hint="In pesos.">
-          <TextInput id="sellingPrice" name="sellingPrice" inputMode="decimal" defaultValue={item?.sellingPrice ?? ""} aria-invalid={invalid("sellingPrice")} />
+        <Field label={`Price per ${smallest}`} optional error={errors.sellingPrice} hint="In pesos.">
+          <TextInput name="sellingPrice" inputMode="decimal" defaultValue={item?.sellingPrice ?? ""} />
         </Field>
       </div>
 
@@ -166,16 +157,15 @@ export function ItemForm({
 
       <Field
         label="Warn when stock falls to"
-        htmlFor="reorderLevel"
         error={errors.reorderLevel}
         hint={`Counted in ${smallest}. The item shows as running low at this number. Use 0 for no warning.`}
         className="sm:max-w-xs"
       >
-        <TextInput id="reorderLevel" name="reorderLevel" inputMode="numeric" defaultValue={item?.reorderLevel ?? 0} aria-invalid={invalid("reorderLevel")} />
+        <TextInput name="reorderLevel" inputMode="numeric" defaultValue={item?.reorderLevel ?? 0} />
       </Field>
 
-      <Field label="Notes" htmlFor="notes" optional error={errors.notes}>
-        <TextArea id="notes" name="notes" rows={3} defaultValue={item?.notes ?? ""} />
+      <Field label="Notes" optional error={errors.notes}>
+        <TextArea name="notes" rows={3} defaultValue={item?.notes ?? ""} />
       </Field>
 
       <div className="flex items-center gap-2">

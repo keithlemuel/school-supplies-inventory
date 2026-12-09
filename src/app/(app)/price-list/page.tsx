@@ -1,19 +1,21 @@
 import type { Metadata } from "next";
 import { Download, FileText } from "lucide-react";
+import { cn } from "cn";
 
 import { BrandMark } from "@/components/brand";
 import { Empty } from "@/components/empty";
 import { LinkButton } from "@/components/link-button";
 import { PageHeader } from "@/components/page-header";
 import { PageBoundary } from "@/components/page-boundary";
+import { Pager } from "@/components/pager";
 import { PrintButton } from "@/components/print-button";
 import { Select } from "@/components/select";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/features/auth/session";
 import { categoryOptions, categorySelectOptions } from "@/features/inventory/categories";
 import { PriceCell } from "@/features/inventory/components/price-cell";
-import { getPriceList, pricedOnly, type PriceGroup } from "@/features/inventory/price-list";
-import { listCategories } from "@/features/inventory/queries";
+import { getPriceList, pagePriceList, pricedOnly, type PriceGroup } from "@/features/inventory/price-list";
+import { ITEMS_PAGE_SIZE, listCategories } from "@/features/inventory/queries";
 import { count, date, money, todayInManila } from "@/lib/format";
 import { SHOP_NAME } from "@/lib/shop";
 
@@ -26,12 +28,22 @@ async function Content({ searchParams }: PageProps<"/price-list">) {
 
   const options = categoryOptions(await listCategories());
   const chosen = options.find((option) => option.id === requested);
+  // The whole list is loaded because the customer's copy below prints all of
+  // it. Only one page of it is drawn on screen, where every price is editable.
   const groups = await getPriceList(chosen?.id);
   const forCustomer = pricedOnly(groups);
+  const onScreen = pagePriceList(groups, Number.parseInt(typeof params.page === "string" ? params.page : "1", 10));
 
   const lines = groups.flatMap((group) => group.items.flatMap((item) => item.lines));
   const missing = lines.filter((line) => line.price == null).length;
   const exportHref = chosen ? `/price-list/export?category=${chosen.id}` : "/price-list/export";
+  const pageHref = (target: number) => {
+    const next = new URLSearchParams();
+    if (chosen) next.set("category", chosen.id);
+    if (target > 1) next.set("page", String(target));
+    const query = next.toString();
+    return query ? `/price-list?${query}` : "/price-list";
+  };
 
   return (
     <>
@@ -75,8 +87,9 @@ async function Content({ searchParams }: PageProps<"/price-list">) {
 
         {lines.length > 0 ? (
           <p className="mt-3 max-w-[70ch] text-sm text-muted-foreground">
-            Saving as PDF opens the print window: choose “Save as PDF” there. The PDF and the spreadsheet list only what
-            is shown here
+            Saving as PDF opens the print window: choose “Save as PDF” there. The PDF and the spreadsheet list every
+            item{chosen ? " in this category" : ""}
+            {onScreen.total > ITEMS_PAGE_SIZE ? ", not just this page" : ""}
             {missing > 0 ? (
               <>
                 , and leave out the <strong className="text-aging">{count(missing)} without a price</strong>
@@ -96,31 +109,54 @@ async function Content({ searchParams }: PageProps<"/price-list">) {
               </Empty>
             )
           ) : (
-            groups.map((group) => (
+            onScreen.groups.map((group) => (
               <section key={group.category} aria-label={group.category}>
                 <h2 className="mb-2 text-lg font-bold">{group.category}</h2>
+                {/*
+                  One table for every screen. On a phone (below sm) the header row is hidden and each
+                  item becomes a small block: its name, then one line per unit with the price at the
+                  right. A line wraps onto a second row when the price editor needs the full width, so
+                  Save and Cancel never end up off-screen. The max-sm classes are that phone layout.
+                */}
                 <div className="overflow-x-auto rounded-lg border bg-card">
-                  <table className="w-full text-left text-[0.95rem]">
-                    <thead className="border-b text-sm text-muted-foreground">
+                  <table className="w-full text-left text-[0.95rem] max-sm:block">
+                    <thead className="border-b text-sm text-muted-foreground max-sm:hidden">
                       <tr>
                         <th className="w-[45%] px-4 py-2 font-semibold">Item</th>
                         <th className="px-4 py-2 font-semibold">Unit</th>
                         <th className="px-4 py-2 text-right font-semibold">Price</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody className="max-sm:block">
                       {group.items.map((item) =>
                         item.lines.map((line, index) => (
-                          <tr key={line.id} className={index === 0 ? "border-t first:border-t-0" : ""}>
-                            <td className="px-4 py-1.5 align-middle font-medium">
+                          <tr
+                            key={line.id}
+                            className={cn(
+                              "max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-3 max-sm:pr-2 max-sm:pl-4",
+                              index === 0 && "border-t first:border-t-0 max-sm:pt-1",
+                              index === item.lines.length - 1 && "max-sm:pb-1",
+                            )}
+                          >
+                            <td
+                              className={cn(
+                                "px-4 py-1.5 align-middle font-medium max-sm:p-0 max-sm:wrap-anywhere",
+                                index === 0 ? "max-sm:block max-sm:w-full" : "max-sm:hidden",
+                              )}
+                            >
                               {index === 0 ? (
-                                <a href={`/items/${item.id}`} className="underline-offset-4 outline-none hover:underline focus-visible:underline">
+                                <a
+                                  href={`/items/${item.id}`}
+                                  className="underline-offset-4 outline-none hover:underline focus-visible:underline max-sm:flex max-sm:min-h-10 max-sm:items-center"
+                                >
                                   {item.name}
                                 </a>
                               ) : null}
                             </td>
-                            <td className="px-4 py-1.5 whitespace-nowrap text-muted-foreground">{line.unit}</td>
-                            <td className="px-2 py-1.5 whitespace-nowrap">
+                            <td className="px-4 py-1.5 whitespace-nowrap text-muted-foreground max-sm:block max-sm:p-0 max-sm:whitespace-normal">
+                              {line.unit}
+                            </td>
+                            <td className="px-2 py-1.5 whitespace-nowrap max-sm:ml-auto max-sm:block max-sm:p-0">
                               <PriceCell line={line} label={`${item.name}, per ${line.unit}`} />
                             </td>
                           </tr>
@@ -133,6 +169,14 @@ async function Content({ searchParams }: PageProps<"/price-list">) {
             ))
           )}
         </div>
+
+        <Pager
+          page={onScreen.page}
+          total={onScreen.total}
+          pageSize={ITEMS_PAGE_SIZE}
+          noun={{ one: "item", many: "items" }}
+          hrefFor={pageHref}
+        />
       </div>
 
       {/* On paper or PDF: the clean copy for the customer. */}

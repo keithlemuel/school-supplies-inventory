@@ -105,12 +105,10 @@ export function OrderForm({ items, customers, today }: { items: OrderItem[]; cus
       <section className="rounded-lg border bg-card p-4 sm:p-6">
         <h2 className="mb-4 text-xl font-bold">Who it is for</h2>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Sold to" htmlFor="customerName" error={errors.customerName} hint="A school, office or person. Past customers are suggested as you type.">
+          <Field label="Sold to" error={errors.customerName} hint="A school, office or person. Past customers are suggested as you type.">
             <Combobox
-              id="customerName"
               name="customerName"
               value={customerName}
-              invalid={Boolean(errors.customerName)}
               suggestions={customerSuggestions}
               onChange={(name) => {
                 setCustomerName(name);
@@ -125,9 +123,8 @@ export function OrderForm({ items, customers, today }: { items: OrderItem[]; cus
               }}
             />
           </Field>
-          <Field label="Address" htmlFor="customerAddress" optional>
+          <Field label="Address" optional error={errors.customerAddress}>
             <TextInput
-              id="customerAddress"
               name="customerAddress"
               value={address}
               onChange={(event) => {
@@ -136,11 +133,11 @@ export function OrderForm({ items, customers, today }: { items: OrderItem[]; cus
               }}
             />
           </Field>
-          <Field label="Date" htmlFor="deliveredOn" error={errors.deliveredOn}>
-            <DatePicker id="deliveredOn" name="deliveredOn" today={today} max={today} defaultValue={today} invalid={Boolean(errors.deliveredOn)} />
+          <Field label="Date" error={errors.deliveredOn}>
+            <DatePicker name="deliveredOn" today={today} max={today} defaultValue={today} />
           </Field>
-          <Field label="Delivery No." htmlFor="number" optional hint="Leave empty to use the next number.">
-            <TextInput id="number" name="number" autoComplete="off" />
+          <Field label="Delivery No." optional error={errors.number} hint="Leave empty to use the next number.">
+            <TextInput name="number" autoComplete="off" />
           </Field>
         </div>
       </section>

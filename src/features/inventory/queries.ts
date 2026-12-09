@@ -104,36 +104,78 @@ function toItem(row: ItemStockRow): ItemStock {
 
 export type ItemFilter = { q?: string; category?: string; show?: "low" | "old" | "out" | "archived" };
 
-/** Every item that matches, in name order. Reads past Supabase's 1,000-row limit. */
-export async function listItems(filter: ItemFilter = {}): Promise<ItemStock[]> {
-  const supabase = await createClient();
+/** How many items one page of a long list shows. */
+export const ITEMS_PAGE_SIZE = 50;
 
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+/** The items that match a filter, in name order. The caller says which slice of them to read. */
+function itemsQuery(supabase: Supabase, filter: ItemFilter) {
   // Characters that mean something in a filter expression are dropped from the search text.
   // Every word has to appear, in any order, so "ballpen blue" finds "Ballpen, blue".
   const words = (filter.q?.replace(/[%_,()*\\"]/g, " ").split(/\s+/).filter(Boolean) ?? []).slice(0, 6);
 
-  const { data, error } = await allRows((from, to) => {
-    let query = supabase
-      .from("item_stock")
-      .select(ITEM_COLUMNS, { count: "exact" })
-      .eq("is_archived", filter.show === "archived")
-      .order("name")
-      .order("id");
+  let query = supabase
+    .from("item_stock")
+    .select(ITEM_COLUMNS, { count: "exact" })
+    .eq("is_archived", filter.show === "archived")
+    .order("name")
+    // Two items can share a name; the id keeps their order fixed, so an item
+    // cannot repeat or go missing between pages.
+    .order("id");
 
-    // Picking a main category also finds the items in its subcategories.
-    if (filter.category && /^[0-9a-f-]{36}$/i.test(filter.category)) {
-      query = query.or(`category_id.eq.${filter.category},parent_category_id.eq.${filter.category}`);
-    }
-    if (filter.show === "low") query = query.eq("is_low", true);
-    if (filter.show === "old") query = query.gt("old_quantity", 0);
-    if (filter.show === "out") query = query.eq("on_hand", 0);
-    for (const word of words) {
-      query = query.or(`name.ilike.%${word}%,sku.ilike.%${word}%`);
-    }
-    return query.range(from, to);
-  });
+  // Picking a main category also finds the items in its subcategories.
+  if (filter.category && /^[0-9a-f-]{36}$/i.test(filter.category)) {
+    query = query.or(`category_id.eq.${filter.category},parent_category_id.eq.${filter.category}`);
+  }
+  if (filter.show === "low") query = query.eq("is_low", true);
+  if (filter.show === "old") query = query.gt("old_quantity", 0);
+  if (filter.show === "out") query = query.eq("on_hand", 0);
+  for (const word of words) {
+    query = query.or(`name.ilike.%${word}%,sku.ilike.%${word}%`);
+  }
+  return query;
+}
+
+/** Every item that matches, in name order. Reads past Supabase's 1,000-row limit. */
+export async function listItems(filter: ItemFilter = {}): Promise<ItemStock[]> {
+  const supabase = await createClient();
+  const { data, error } = await allRows((from, to) => itemsQuery(supabase, filter).range(from, to));
   if (error) throw new Error(`Could not load items: ${error.message}`);
   return data.map(toItem);
+}
+
+/**
+ * One page of the items that match, with how many match in all. For screens
+ * that list items, so a store with thousands of them loads only the page
+ * being looked at. `page` in the answer is the page actually read.
+ */
+export async function listItemsPage(
+  filter: ItemFilter = {},
+  page = 1,
+): Promise<{ rows: ItemStock[]; total: number; page: number }> {
+  const supabase = await createClient();
+  const read = (target: number) =>
+    itemsQuery(supabase, filter).range((target - 1) * ITEMS_PAGE_SIZE, target * ITEMS_PAGE_SIZE - 1);
+
+  let current = Math.max(1, Math.floor(page) || 1);
+  let result = await read(current);
+
+  // A page past the end, say from an old link or after items were archived,
+  // comes back as an error or as nothing. Show the last page there is instead
+  // of a dead end.
+  if (current > 1 && (result.error?.code === "PGRST103" || result.data?.length === 0)) {
+    current = 1;
+    result = await read(1);
+    const last = Math.ceil((result.count ?? 0) / ITEMS_PAGE_SIZE);
+    if (!result.error && last > 1) {
+      current = last;
+      result = await read(last);
+    }
+  }
+
+  if (result.error) throw new Error(`Could not load items: ${result.error.message}`);
+  return { rows: result.data.map(toItem), total: result.count ?? result.data.length, page: current };
 }
 
 export async function getItem(id: string): Promise<ItemStock | null> {
@@ -166,11 +208,16 @@ const BATCH_COLUMNS =
   "id, item_id, item_name, unit, received_on, quantity_received, quantity_remaining, unit_cost, supplier, age_days, age_band, remaining_value";
 
 /**
- * Batches that still have stock, oldest first. Narrow to one item, or to
- * archived-free shop-wide lists. With `limit` only the oldest few are read;
- * without it, all of them, past Supabase's 1,000-row limit.
+ * Batches that still have stock, oldest first. Narrow to one item, to the
+ * items on one page of a list (`itemIds`), or to archived-free shop-wide
+ * lists. With `limit` only the oldest few are read; without it, all of them,
+ * past Supabase's 1,000-row limit.
  */
-export async function listOpenBatches(options: { itemId?: string; bands?: Batch["ageBand"][]; limit?: number } = {}): Promise<Batch[]> {
+export async function listOpenBatches(
+  options: { itemId?: string; itemIds?: string[]; bands?: Batch["ageBand"][]; limit?: number } = {},
+): Promise<Batch[]> {
+  // The ids travel in the request's address, so this is for a page of items, not a whole store.
+  if (options.itemIds?.length === 0) return [];
   const supabase = await createClient();
   const build = () => {
     let query = supabase
@@ -180,6 +227,7 @@ export async function listOpenBatches(options: { itemId?: string; bands?: Batch[
       .order("created_at")
       .order("id");
     if (options.itemId) query = query.eq("item_id", options.itemId);
+    else if (options.itemIds) query = query.in("item_id", options.itemIds);
     else query = query.eq("is_archived", false);
     if (options.bands) query = query.in("age_band", options.bands);
     return query;

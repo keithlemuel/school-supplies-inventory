@@ -30,6 +30,8 @@
   --color-fresh: #1f7a4d;
   --color-aging: #8f5d00;
   --color-old: #b8362c;
+  /* The old-stock red lightened for the chalkboard green, where the ink red is too dark to stand out. */
+  --color-old-on-board: #e0685e;
   --color-link: #27509f;
 }
 

@@ -8,6 +8,7 @@ import { SubmitButton } from "@/components/form";
 import { LinkButton } from "@/components/link-button";
 import { PageHeader } from "@/components/page-header";
 import { PageBoundary } from "@/components/page-boundary";
+import { Pager } from "@/components/pager";
 import { getCurrentUser } from "@/features/auth/session";
 import { setOrderPaid } from "@/features/orders/actions";
 import { PaymentBadge } from "@/features/orders/components/payment-badge";
@@ -90,9 +91,13 @@ async function Content({ searchParams }: PageProps<"/orders">) {
           receipt is made for you.
         </Empty>
       ) : (
+        // One table for every screen. On a phone (below sm) the header row is
+        // hidden and each order is laid out as a card: who it was sold to and
+        // the total, then the delivery number and date, then the payment with
+        // its button. The max-sm classes are that phone layout.
         <div className="overflow-x-auto rounded-lg border bg-card">
-          <table className="w-full min-w-[44rem] text-left text-[0.95rem]">
-            <thead className="border-b text-sm whitespace-nowrap text-muted-foreground">
+          <table className="w-full min-w-[44rem] text-left text-[0.95rem] max-sm:block max-sm:min-w-0">
+            <thead className="border-b text-sm whitespace-nowrap text-muted-foreground max-sm:hidden">
               <tr>
                 <th className="px-4 py-2.5 font-semibold">Delivery No.</th>
                 <th className="px-4 py-2.5 font-semibold">Date</th>
@@ -102,19 +107,36 @@ async function Content({ searchParams }: PageProps<"/orders">) {
                 <th className="px-4 py-2.5 font-semibold">Payment</th>
               </tr>
             </thead>
-            <tbody className="divide-y">
+            <tbody className="divide-y max-sm:block">
               {receipts.map((receipt) => (
-                <tr key={receipt.id} className="hover:bg-muted/50">
-                  <td className="tabular px-4 py-3">
-                    <Link href={`/orders/${receipt.id}`} className="font-semibold text-link underline-offset-4 outline-none hover:underline focus-visible:underline">
+                <tr
+                  key={receipt.id}
+                  className="hover:bg-muted/50 max-sm:relative max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-1 max-sm:px-4 max-sm:py-3"
+                >
+                  <td className="tabular px-4 py-3 max-sm:col-start-1 max-sm:row-start-2 max-sm:block max-sm:p-0 max-sm:wrap-anywhere">
+                    {/* On a phone the link covers the whole card, so a tap anywhere on it opens the order. */}
+                    <Link
+                      href={`/orders/${receipt.id}`}
+                      className="font-semibold text-link underline-offset-4 outline-none hover:underline focus-visible:underline max-sm:after:absolute max-sm:after:inset-0"
+                    >
+                      <span className="sm:hidden">No. </span>
                       {receipt.number}
                     </Link>
                   </td>
-                  <td className="tabular px-4 py-3 whitespace-nowrap">{date(receipt.deliveredOn)}</td>
-                  <td className="px-4 py-3 font-medium">{receipt.customerName}</td>
-                  <td className="tabular px-4 py-3 text-right">{count(receipt.lineCount)}</td>
-                  <td className="tabular px-4 py-3 text-right font-semibold whitespace-nowrap">{money(receipt.total)}</td>
-                  <td className="px-4 py-2">
+                  <td className="tabular px-4 py-3 whitespace-nowrap max-sm:col-start-2 max-sm:row-start-2 max-sm:block max-sm:p-0 max-sm:text-right max-sm:text-muted-foreground">
+                    {date(receipt.deliveredOn)}
+                  </td>
+                  <td className="px-4 py-3 font-medium max-sm:col-start-1 max-sm:row-start-1 max-sm:block max-sm:p-0 max-sm:font-semibold max-sm:wrap-anywhere">
+                    {receipt.customerName}
+                  </td>
+                  <td className="tabular px-4 py-3 text-right max-sm:col-start-1 max-sm:row-start-3 max-sm:block max-sm:self-center max-sm:p-0 max-sm:text-left max-sm:text-sm max-sm:text-muted-foreground">
+                    {count(receipt.lineCount)}
+                    <span className="sm:hidden"> {receipt.lineCount === 1 ? "item" : "items"}</span>
+                  </td>
+                  <td className="tabular px-4 py-3 text-right font-semibold whitespace-nowrap max-sm:col-start-2 max-sm:row-start-1 max-sm:block max-sm:p-0">
+                    {money(receipt.total)}
+                  </td>
+                  <td className="px-4 py-2 max-sm:col-start-2 max-sm:row-start-3 max-sm:block max-sm:self-center max-sm:justify-self-end max-sm:p-0">
                     {receipt.paidOn ? (
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <PaymentBadge paid />
@@ -126,10 +148,11 @@ async function Content({ searchParams }: PageProps<"/orders">) {
                           "use server";
                           await setOrderPaid(receipt.id, true);
                         }}
-                        className="flex items-center gap-2"
+                        // Lifted above the card-wide link, so Mark paid gets its own taps.
+                        className="flex items-center gap-2 max-sm:relative"
                       >
                         <PaymentBadge paid={false} />
-                        <SubmitButton variant="outline" size="sm" pendingLabel="Saving…" className="h-7 px-2.5">
+                        <SubmitButton variant="outline" size="sm" pendingLabel="Saving…" className="h-7 px-2.5 max-sm:h-10 max-sm:px-3.5">
                           Mark paid
                         </SubmitButton>
                       </form>
@@ -142,21 +165,7 @@ async function Content({ searchParams }: PageProps<"/orders">) {
         </div>
       )}
 
-      {page > 1 || hasMore ? (
-        <div className="mt-4 flex items-center gap-2">
-          {page > 1 ? (
-            <LinkButton href={pageHref(page - 1)} variant="outline" size="sm">
-              Newer
-            </LinkButton>
-          ) : null}
-          {hasMore ? (
-            <LinkButton href={pageHref(page + 1)} variant="outline" size="sm">
-              Older
-            </LinkButton>
-          ) : null}
-          <span className="text-sm text-muted-foreground">Page {page}</span>
-        </div>
-      ) : null}
+      <Pager page={page} hasMore={hasMore} hrefFor={pageHref} previousLabel="Newer" nextLabel="Older" />
     </>
   );
 }

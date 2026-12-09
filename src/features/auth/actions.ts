@@ -53,8 +53,13 @@ export async function signIn(_prev: ActionResult, formData: FormData): Promise<A
   redirect("/");
 }
 
+/**
+ * Ends the session and nothing more. Where the browser goes next is left to
+ * `SignOutForm`, which loads the login page as a whole new page; a redirect
+ * from here would only move there inside the app and keep the last person's
+ * half-typed forms alive behind it.
+ */
 export async function signOut(): Promise<void> {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  redirect("/login");
 }

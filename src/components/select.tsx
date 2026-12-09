@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "cn";
 
 import { controlClass } from "@/components/control-class";
-import { placePanel, useDismiss, useRevealPanel, type Placement } from "@/components/popover";
+import { useField } from "@/components/form";
+import { Option, optionListClass, useKeepOptionInView } from "@/components/option-list";
+import { panelClass, useDismiss, usePanelPlacement } from "@/components/popover";
 
 export type SelectOption = {
   value: string;
@@ -17,7 +19,9 @@ export type SelectOption = {
 /**
  * Our own dropdown, in place of the browser's. It behaves like a native select
  * (arrow keys, Home/End, typing a letter to jump, Enter to pick, Escape to
- * close) and submits through a hidden input, so it works in any form.
+ * close) and submits through a hidden input, so it works in any form. Inside
+ * a Field it takes the Field's label, error and hint; on its own, give it an
+ * `aria-label`.
  */
 export function Select({
   id,
@@ -26,7 +30,6 @@ export function Select({
   value: controlled,
   defaultValue,
   onChange,
-  invalid,
   className,
   "aria-label": ariaLabel,
 }: {
@@ -38,20 +41,19 @@ export function Select({
   value?: string;
   defaultValue?: string;
   onChange?: (value: string) => void;
-  invalid?: boolean;
   className?: string;
   "aria-label"?: string;
 }) {
+  const field = useField();
   const autoId = useId();
-  const baseId = id ?? autoId;
+  const baseId = id ?? field?.control.id ?? autoId;
   const listId = `${baseId}-list`;
   const optionId = (index: number) => `${baseId}-opt-${index}`;
 
   const [own, setOwn] = useState(defaultValue ?? options[0]?.value ?? "");
   const value = controlled ?? own;
-  const [placement, setPlacement] = useState<Placement | null>(null);
+  const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const open = placement !== null;
 
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -63,26 +65,13 @@ export function Select({
     options.findIndex((option) => option.value === value),
   );
 
-  const close = useCallback(() => setPlacement(null), []);
+  const close = useCallback(() => setOpen(false), []);
   useDismiss(rootRef, open, close);
-  useRevealPanel(listRef, open);
-
-  // Keep the highlighted option in view as it moves through a long list.
-  useEffect(() => {
-    if (!open) return;
-    // Scrolls the list only, not the page.
-    const list = listRef.current;
-    const row = list?.querySelector<HTMLElement>(`[data-index="${active}"]`);
-    if (!list || !row) return;
-    if (row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop - 4;
-    else if (row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight)
-      list.scrollTop = row.offsetTop + row.offsetHeight - list.clientHeight + 4;
-  }, [open, active]);
+  const placement = usePanelPlacement(triggerRef, listRef, open);
+  useKeepOptionInView(listRef, active, open);
 
   function show(index = selectedIndex) {
-    if (!triggerRef.current) return;
-    const height = Math.min(options.length * 40 + 10, 296);
-    setPlacement(placePanel(triggerRef.current, height));
+    setOpen(true);
     setActive(index);
   }
 
@@ -163,6 +152,7 @@ export function Select({
       {name ? <input type="hidden" name={name} value={value} /> : null}
       <button
         ref={triggerRef}
+        {...field?.control}
         id={baseId}
         type="button"
         role="combobox"
@@ -171,7 +161,6 @@ export function Select({
         aria-expanded={open}
         aria-controls={listId}
         aria-activedescendant={open ? optionId(active) : undefined}
-        aria-invalid={invalid || undefined}
         onClick={() => (open ? close() : show())}
         onKeyDown={onKeyDown}
         className={cn(
@@ -206,31 +195,24 @@ export function Select({
         id={listId}
         role="listbox"
         aria-label={ariaLabel}
-        aria-labelledby={ariaLabel ? undefined : baseId}
+        aria-labelledby={ariaLabel ? undefined : (field?.labelId ?? baseId)}
         hidden={!open}
-        className={cn(
-          "pop-in absolute z-40 max-h-74 min-w-full overflow-y-auto overscroll-contain rounded-lg border border-input bg-white p-1 shadow-[0_12px_32px_-12px_rgb(21_35_29/0.35),0_2px_6px_-2px_rgb(21_35_29/0.12)]",
-          placement?.side === "above" ? "bottom-full mb-1.5 origin-bottom" : "top-full mt-1.5 origin-top",
-        )}
+        className={cn(panelClass(placement), optionListClass, "max-h-74 min-w-full")}
       >
         {options.map((option, index) => {
           const isSelected = index === selectedIndex;
-          const isActive = index === active;
           return (
-            <li
+            <Option
               key={option.value}
               id={optionId(index)}
-              data-index={index}
-              role="option"
-              aria-selected={isSelected}
-              // Keeps focus on the trigger so the keyboard keeps working after a click.
-              onPointerDown={(event) => event.preventDefault()}
-              onPointerMove={() => setActive(index)}
-              onClick={() => choose(index)}
+              index={index}
+              active={index === active}
+              selected={isSelected}
+              onActive={setActive}
+              onPick={choose}
               className={cn(
-                "relative flex min-h-9.5 cursor-pointer items-center gap-2 rounded-md py-1.5 pr-3 whitespace-nowrap select-none",
+                "min-h-9.5 gap-2 pr-3 whitespace-nowrap",
                 option.nested ? "pl-12 text-[0.95rem]" : "pl-8",
-                isActive && "bg-board/8",
                 isSelected ? "font-semibold text-board" : "text-foreground",
               )}
             >
@@ -240,8 +222,7 @@ export function Select({
               {option.nested ? <span aria-hidden className="absolute inset-y-0 left-4 w-px bg-border" /> : null}
               <span className="sr-only">{option.nested ? option.label : null}</span>
               <span aria-hidden={option.nested ? true : undefined}>{option.nested ?? option.label}</span>
-              {isActive ? <span aria-hidden className="absolute inset-y-2 left-0 w-0.75 rounded-full bg-pencil" /> : null}
-            </li>
+            </Option>
           );
         })}
       </ul>

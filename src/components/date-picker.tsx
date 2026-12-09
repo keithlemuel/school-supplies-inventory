@@ -5,8 +5,9 @@ import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "cn";
 
 import { controlClass } from "@/components/control-class";
+import { useField } from "@/components/form";
+import { panelClass, useDismiss, usePanelPlacement } from "@/components/popover";
 import { todayInManila } from "@/lib/format";
-import { placePanel, useDismiss, useRevealPanel, type Placement } from "@/components/popover";
 
 /*
   Dates are YYYY-MM-DD strings, the same as the database and the old date
@@ -15,8 +16,8 @@ import { placePanel, useDismiss, useRevealPanel, type Placement } from "@/compon
 */
 
 const DAY = 86_400_000;
-const PANEL_WIDTH = 296;
-const PANEL_HEIGHT = 380;
+/** The most rows a month can take, when it starts late in the week. */
+const MOST_WEEKS = 6;
 
 const toTime = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 const toIso = (time: number) => new Date(time).toISOString().slice(0, 10);
@@ -56,24 +57,26 @@ function monthGrid(month: string) {
  * Our own date field, in place of the browser's. A calendar opens under the
  * field with the chosen day filled in and today marked; days after `max` can't
  * be picked. Today and Yesterday are one tap, since most entries are one of the two.
+ * It goes inside a Field, which gives it its label and its error or hint.
  */
 export function DatePicker({
-  id,
   name,
   defaultValue,
   today: todayAtLoad,
   max: maxAtLoad,
-  invalid,
 }: {
-  id: string;
   name: string;
   defaultValue: string;
   /** The shop's today, from the server, so it matches the dates already saved. */
   today: string;
   max?: string;
-  /** Set when the field has an error; the Field's error text is read out with the date. */
-  invalid?: boolean;
 }) {
+  const field = useField();
+  const autoId = useId();
+  const id = field?.control.id ?? autoId;
+  const valueId = `${id}-value`;
+  const invalid = Boolean(field?.control["aria-invalid"]);
+
   const [value, setValue] = useState(defaultValue);
   // The page may sit open past midnight (a phone left on the counter). The
   // day is re-read whenever the page is looked at again, so "Today" and the
@@ -98,10 +101,9 @@ export function DatePicker({
       window.removeEventListener("focus", refresh);
     };
   }, []);
-  const [placement, setPlacement] = useState<Placement | null>(null);
+  const [open, setOpen] = useState(false);
   // The day the keyboard is on, and so which month is showing.
   const [focus, setFocus] = useState(defaultValue);
-  const open = placement !== null;
 
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -113,9 +115,13 @@ export function DatePicker({
   const allowed = (iso: string) => !max || iso <= max;
   const clamp = (iso: string) => (max && iso > max ? max : iso);
 
-  const close = useCallback(() => setPlacement(null), []);
+  const close = useCallback(() => setOpen(false), []);
   useDismiss(rootRef, open, close);
-  useRevealPanel(panelRef, open);
+  const placement = usePanelPlacement(triggerRef, panelRef, open, (panel) => {
+    // Room is kept for the longest month, so paging to one does not push the calendar off the screen.
+    const weeks = panel.querySelectorAll<HTMLElement>("tbody tr");
+    return (MOST_WEEKS - weeks.length) * (weeks[0]?.offsetHeight ?? 0);
+  });
 
   // After the keyboard moves the day, put focus on it (it may be in a month that just rendered).
   useEffect(() => {
@@ -125,8 +131,7 @@ export function DatePicker({
   }, [open, focus]);
 
   function show() {
-    if (!triggerRef.current) return;
-    setPlacement(placePanel(triggerRef.current, PANEL_HEIGHT, PANEL_WIDTH));
+    setOpen(true);
     setFocus(value);
     moveFocus.current = true;
   }
@@ -169,6 +174,8 @@ export function DatePicker({
   const canGoNext = !max || monthOf(max) > month;
   const yesterday = addDays(today, -1);
   const relative = value === today ? "Today" : value === yesterday ? "Yesterday" : null;
+  const monthButton =
+    "flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/40";
 
   return (
     <div
@@ -184,13 +191,13 @@ export function DatePicker({
       <input type="hidden" name={name} value={value} />
       <button
         ref={triggerRef}
+        {...field?.control}
         id={id}
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
         // The Field's label, then the date itself, so a screen reader says both.
-        aria-labelledby={`${id}-label ${id}-value`}
-        aria-describedby={invalid ? `${id}-error` : undefined}
+        aria-labelledby={field ? `${field.labelId} ${valueId}` : undefined}
         onClick={() => (open ? close() : show())}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" && !open) {
@@ -206,7 +213,7 @@ export function DatePicker({
         )}
       >
         <CalendarDays aria-hidden className={cn("size-4.5 shrink-0 text-muted-foreground", open && "text-ring")} />
-        <span id={`${id}-value`} className="tabular min-w-0 flex-1 truncate">{triggerFormat.format(toTime(value))}</span>
+        <span id={valueId} className="tabular min-w-0 flex-1 truncate">{triggerFormat.format(toTime(value))}</span>
         {relative ? (
           <span className="shrink-0 rounded-full bg-pencil/30 px-2 py-0.5 text-xs font-semibold text-board-deep">{relative}</span>
         ) : null}
@@ -218,16 +225,15 @@ export function DatePicker({
           role="dialog"
           aria-labelledby={titleId}
           className={cn(
-            "pop-in absolute z-40 w-74 rounded-xl border border-input bg-white p-3 shadow-[0_16px_40px_-14px_rgb(21_35_29/0.4),0_2px_6px_-2px_rgb(21_35_29/0.12)]",
-            placement.side === "above" ? "bottom-full mb-1.5 origin-bottom" : "top-full mt-1.5 origin-top",
-            placement.align === "end" ? "right-0" : "left-0",
+            panelClass(placement),
+            "w-74 rounded-xl p-3 shadow-[0_16px_40px_-14px_rgb(21_35_29/0.4),0_2px_6px_-2px_rgb(21_35_29/0.12)]",
           )}
         >
           <div className="mb-2 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setFocus(clamp(addMonths(focus, -1)))}
-              className="flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40"
+              className={cn(monthButton, "hover:bg-muted hover:text-foreground")}
             >
               <ChevronLeft className="size-4.5" />
               <span className="sr-only">Previous month</span>
@@ -237,9 +243,14 @@ export function DatePicker({
             </div>
             <button
               type="button"
-              disabled={!canGoNext}
-              onClick={() => setFocus(clamp(addMonths(focus, 1)))}
-              className="flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-30"
+              // Not `disabled`: this button turns off under the keyboard when the
+              // last month allowed is reached, and a disabled button drops focus,
+              // which would leave Escape and the arrow keys dead.
+              aria-disabled={!canGoNext || undefined}
+              onClick={() => {
+                if (canGoNext) setFocus(clamp(addMonths(focus, 1)));
+              }}
+              className={cn(monthButton, canGoNext ? "hover:bg-muted hover:text-foreground" : "cursor-not-allowed opacity-30")}
             >
               <ChevronRight className="size-4.5" />
               <span className="sr-only">Next month</span>

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
+import { SignOutForm } from "@/components/app-shell/sign-out-form";
 import { PageHeader } from "@/components/page-header";
 import { PageBoundary } from "@/components/page-boundary";
 import { Button } from "@/components/ui/button";
-import { signOut } from "@/features/auth/actions";
 import { getCurrentUser } from "@/features/auth/session";
 import { categoryTree } from "@/features/inventory/categories";
 import { getSettings, listCategories } from "@/features/inventory/queries";
@@ -54,11 +54,11 @@ async function Content() {
           <p className="mt-1 mb-4 text-muted-foreground">
             Signed in as {user.fullName}, username {user.username}.
           </p>
-          <form action={signOut}>
+          <SignOutForm>
             <Button type="submit" variant="outline">
               Sign out
             </Button>
-          </form>
+          </SignOutForm>
         </section>
       </div>
     </>

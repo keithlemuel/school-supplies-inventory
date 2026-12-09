@@ -4,6 +4,7 @@ import { Empty } from "@/components/empty";
 import { LinkButton } from "@/components/link-button";
 import { PageHeader } from "@/components/page-header";
 import { PageBoundary } from "@/components/page-boundary";
+import { Pager } from "@/components/pager";
 import { Select } from "@/components/select";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/features/auth/session";
@@ -76,21 +77,7 @@ async function Content({ searchParams }: PageProps<"/history">) {
         )}
       </div>
 
-      {page > 1 || hasMore ? (
-        <div className="mt-4 flex items-center gap-2">
-          {page > 1 ? (
-            <LinkButton href={hrefFor(page - 1)} variant="outline" size="sm">
-              Newer
-            </LinkButton>
-          ) : null}
-          {hasMore ? (
-            <LinkButton href={hrefFor(page + 1)} variant="outline" size="sm">
-              Older
-            </LinkButton>
-          ) : null}
-          <span className="text-sm text-muted-foreground">Page {page}</span>
-        </div>
-      ) : null}
+      <Pager page={page} hasMore={hasMore} hrefFor={hrefFor} previousLabel="Newer" nextLabel="Older" />
     </>
   );
 }

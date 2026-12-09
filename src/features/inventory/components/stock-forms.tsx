@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { DatePicker } from "@/components/date-picker";
-import { Field, FormMessage, TextArea, TextInput } from "@/components/form";
+import { Field, FieldAside, FormMessage, TextArea, TextInput } from "@/components/form";
 import { Select } from "@/components/select";
 import { Button } from "@/components/ui/button";
 import { useFormAction } from "@/components/use-form-action";
@@ -36,14 +36,8 @@ export function StockInForm({
     <form action={action} onSubmit={onSubmit} className="flex flex-col gap-5">
       <FormMessage ok={state.ok} message={state.message} />
 
-      <Field label="Item" htmlFor="item-search" error={errors.itemId}>
-        <ItemPicker
-          key={state.stamp ?? 0}
-          items={items}
-          value={itemId}
-          onChange={(id) => setPicked({ stamp: state.stamp, id })}
-          invalid={Boolean(errors.itemId)}
-        />
+      <Field label="Item" error={errors.itemId}>
+        <ItemPicker key={state.stamp ?? 0} items={items} value={itemId} onChange={(id) => setPicked({ stamp: state.stamp, id })} />
       </Field>
 
       {item && item.onHand > 0 ? (
@@ -56,47 +50,33 @@ export function StockInForm({
 
       <div key={state.stamp ?? 0} className="flex flex-col gap-5">
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Quantity received" htmlFor="quantity" error={errors.quantity}>
-            <QuantityWithUnit item={item} invalid={Boolean(errors.quantity)} />
+          <Field label="Quantity received" error={errors.quantity}>
+            <QuantityWithUnit item={item} />
           </Field>
-          <Field
-            label="Date received"
-            htmlFor="receivedOn"
-            error={errors.receivedOn}
-            hint="This date is how the stock's age is counted."
-          >
-            <DatePicker
-              id="receivedOn"
-              name="receivedOn"
-              today={today}
-              max={today}
-              defaultValue={keep.receivedOn ?? today}
-              invalid={Boolean(errors.receivedOn)}
-            />
+          <Field label="Date received" error={errors.receivedOn} hint="This date is how the stock's age is counted.">
+            <DatePicker name="receivedOn" today={today} max={today} defaultValue={keep.receivedOn ?? today} />
           </Field>
           <Field
             label="Cost per unit"
-            htmlFor="unitCost"
             optional
             error={errors.unitCost}
             hint={item && item.units.length > 0 ? "What you paid for one of the unit picked above." : "What you paid, in pesos."}
           >
-            <TextInput id="unitCost" name="unitCost" inputMode="decimal" autoComplete="off" aria-invalid={Boolean(errors.unitCost) || undefined} />
+            <TextInput name="unitCost" inputMode="decimal" autoComplete="off" />
           </Field>
-          <Field label="Supplier" htmlFor="supplier" optional error={errors.supplier}>
-            <TextInput id="supplier" name="supplier" defaultValue={keep.supplier ?? ""} />
+          <Field label="Supplier" optional error={errors.supplier}>
+            <TextInput name="supplier" defaultValue={keep.supplier ?? ""} />
           </Field>
         </div>
-        <Field label="Reason" htmlFor="reason">
+        <Field label="Reason" error={errors.reason}>
           <Select
-            id="reason"
             name="reason"
             defaultValue={keep.reason ?? "delivery"}
             options={Object.entries(IN_REASONS).map(([value, label]) => ({ value, label }))}
           />
         </Field>
-        <Field label="Note" htmlFor="note" optional error={errors.note}>
-          <TextArea id="note" name="note" rows={2} />
+        <Field label="Note" optional error={errors.note}>
+          <TextArea name="note" rows={2} />
         </Field>
       </div>
 
@@ -116,26 +96,21 @@ export function StockInForm({
  * The quantity box, with a unit dropdown beside it when the item also comes in
  * bigger units (2 box instead of 100 pc). The dropdown starts over when the item changes.
  */
-function QuantityWithUnit({ item, invalid }: { item: ItemOption | undefined; invalid: boolean }) {
+function QuantityWithUnit({ item }: { item: ItemOption | undefined }) {
   return (
     <div className="flex gap-2">
-      <TextInput
-        id="quantity"
-        name="quantity"
-        inputMode="numeric"
-        autoComplete="off"
-        aria-invalid={invalid || undefined}
-        className="min-w-0 flex-1"
-      />
+      <TextInput name="quantity" inputMode="numeric" autoComplete="off" className="min-w-0 flex-1" />
       {item && item.units.length > 0 ? (
-        <Select
-          key={item.id}
-          name="unitId"
-          aria-label="Unit"
-          defaultValue=""
-          options={[{ value: "", label: item.unit }, ...item.units.map((unit) => ({ value: unit.id, label: unitLabel(unit, item.unit) }))]}
-          className="w-auto max-w-[55%]"
-        />
+        <FieldAside>
+          <Select
+            key={item.id}
+            name="unitId"
+            aria-label="Unit"
+            defaultValue=""
+            options={[{ value: "", label: item.unit }, ...item.units.map((unit) => ({ value: unit.id, label: unitLabel(unit, item.unit) }))]}
+            className="w-auto max-w-[55%]"
+          />
+        </FieldAside>
       ) : null}
     </div>
   );
@@ -171,13 +146,12 @@ export function StockOutForm({
     <form action={action} onSubmit={onSubmit} className="flex flex-col gap-5">
       <FormMessage ok={state.ok} message={state.message} />
 
-      <Field label="Item" htmlFor="item-search" error={errors.itemId}>
+      <Field label="Item" error={errors.itemId}>
         <ItemPicker
           key={state.stamp ?? 0}
           items={items}
           value={itemId}
           onChange={(id) => setPicked({ stamp: state.stamp, id, useBatch: picked.useBatch && fresh })}
-          invalid={Boolean(errors.itemId)}
         />
       </Field>
 
@@ -211,33 +185,24 @@ export function StockOutForm({
         <div className="grid gap-5 sm:grid-cols-2">
           <Field
             label="Quantity going out"
-            htmlFor="quantity"
             error={errors.quantity}
             hint={available != null && item ? `Up to ${qty(available, item.unit)}.` : undefined}
           >
-            <QuantityWithUnit item={item} invalid={Boolean(errors.quantity)} />
+            <QuantityWithUnit item={item} />
           </Field>
-          <Field label="Date" htmlFor="occurredOn" error={errors.occurredOn}>
-            <DatePicker
-              id="occurredOn"
-              name="occurredOn"
-              today={today}
-              max={today}
-              defaultValue={keep.occurredOn ?? today}
-              invalid={Boolean(errors.occurredOn)}
-            />
+          <Field label="Date" error={errors.occurredOn}>
+            <DatePicker name="occurredOn" today={today} max={today} defaultValue={keep.occurredOn ?? today} />
           </Field>
         </div>
-        <Field label="Reason" htmlFor="reason" error={errors.reason}>
+        <Field label="Reason" error={errors.reason}>
           <Select
-            id="reason"
             name="reason"
             defaultValue={keep.reason ?? defaultReason ?? "sold"}
             options={Object.entries(OUT_REASONS).map(([value, label]) => ({ value, label }))}
           />
         </Field>
-        <Field label="Note" htmlFor="note" optional error={errors.note}>
-          <TextArea id="note" name="note" rows={2} />
+        <Field label="Note" optional error={errors.note}>
+          <TextArea name="note" rows={2} />
         </Field>
       </div>
 
