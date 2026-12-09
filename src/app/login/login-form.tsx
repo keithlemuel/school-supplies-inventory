@@ -1,54 +1,81 @@
 "use client";
 
+import { useState } from "react";
+import { cn } from "cn";
+import { LockKeyhole, UserRound } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { useFormAction } from "@/components/use-form-action";
 import { signIn } from "@/features/auth/actions";
 
-// An answer line on the paper: no box, just the rule to write on. What you
-// type is set in ballpen blue. The inset shadow keeps the browser's autofill
-// tint from painting a box over the paper.
-const answerLine =
-  "h-9 w-full max-w-sm border-b-2 border-foreground/75 bg-transparent px-0.5 text-lg font-medium text-[#1f3f8f] outline-none transition-colors focus-visible:border-link focus-visible:bg-link/6 autofill:shadow-[inset_0_0_0_100px_#fdfdfa] autofill:[-webkit-text-fill-color:#1f3f8f]";
+// Tall enough for a thumb, and 16px text so a phone does not zoom in on focus.
+// The focus ring is pencil yellow. The inset shadow keeps the browser's
+// autofill tint from repainting the field.
+const field =
+  "h-12 w-full rounded-xl border border-input bg-white pr-3.5 pl-11 text-base font-medium outline-none transition-[border-color,box-shadow] focus-visible:border-board focus-visible:ring-4 focus-visible:ring-pencil/50 autofill:shadow-[inset_0_0_0_100px_#fff]";
 
-const label = "flex h-9 items-end pb-1 text-[0.95rem] leading-none font-semibold";
+const label = "mb-1.5 block text-[0.95rem] font-semibold";
+
+const icon = "pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground";
 
 export function LoginForm() {
   const { state, pending, onSubmit, action } = useFormAction(signIn);
+  const [showPassword, setShowPassword] = useState(false);
 
   return (
-    <form action={action} onSubmit={onSubmit}>
-      {/* One blank rule above each question, like skipping a line on paper. */}
-      <label htmlFor="username" className={`${label} mt-9`}>
+    <form action={action} onSubmit={onSubmit} className="mt-7">
+      <label htmlFor="username" className={label}>
         Username
       </label>
-      <input
-        id="username"
-        name="username"
-        type="text"
-        autoComplete="username"
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
-        required
-        autoFocus
-        className={answerLine}
-      />
+      <div className="relative">
+        <UserRound aria-hidden className={icon} />
+        <input
+          id="username"
+          name="username"
+          type="text"
+          autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          required
+          autoFocus
+          className={field}
+        />
+      </div>
 
-      <label htmlFor="password" className={label}>
+      <label htmlFor="password" className={`${label} mt-4`}>
         Password
       </label>
-      <input id="password" name="password" type="password" autoComplete="current-password" required className={answerLine} />
+      <div className="relative">
+        <LockKeyhole aria-hidden className={icon} />
+        <input
+          id="password"
+          name="password"
+          type={showPassword ? "text" : "password"}
+          autoComplete="current-password"
+          required
+          className={`${field} pr-18`}
+        />
+        <button
+          type="button"
+          aria-pressed={showPassword}
+          aria-controls="password"
+          onClick={() => setShowPassword((shown) => !shown)}
+          className="absolute inset-y-1.5 right-1.5 rounded-lg px-2.5 text-sm font-semibold text-link outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/40"
+        >
+          {showPassword ? "Hide" : "Show"}
+          <span className="sr-only"> password</span>
+        </button>
+      </div>
 
-      {/* A wrong answer is marked in red pen on the next line. The line is always there so nothing jumps. */}
-      <p role="alert" className="flex min-h-9 items-end pb-1.5 leading-none font-semibold text-old">
+      {/* The line is always there so nothing jumps; it shakes each time an answer comes back wrong. */}
+      <p role="alert" className={cn("mt-3 min-h-6 font-semibold text-old", state.message && !pending && "signin-refused")}>
         {state.message}
       </p>
 
-      <div className="flex h-18 items-center">
-        <Button type="submit" size="lg" disabled={pending} className="min-w-36">
-          {pending ? "Signing in…" : "Sign in"}
-        </Button>
-      </div>
+      <Button type="submit" size="lg" disabled={pending} className="signin-submit mt-3 h-12 w-full rounded-xl text-base">
+        {pending ? "Signing in…" : "Sign in"}
+      </Button>
     </form>
   );
 }
